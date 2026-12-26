@@ -1,31 +1,54 @@
 name: Import Impact Products
-
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Sync products, or check without writing"
+        required: true
+        type: choice
+        default: sync
+        options: [sync, preview]
   schedule:
     - cron: "15 8 * * *"
-
+permissions:
+  contents: read
+concurrency:
+  group: impact-production-import
+  cancel-in-progress: false
 jobs:
   import-products:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
+    env:
+      SYNC_MODE: ${{ github.event_name == 'schedule' && 'sync' || inputs.mode }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        run: |
-          pip install requests supabase
-
-      - name: Run Impact importer
+      - name: Install backup encryption dependency
+        run: python3 -m pip install "cryptography>=43,<51"
+      - name: Fetch and validate all six USD feeds; prepare encrypted backup
         env:
           IMPACT_ACCOUNT_SID: ${{ secrets.IMPACT_ACCOUNT_SID }}
           IMPACT_AUTH_TOKEN: ${{ secrets.IMPACT_AUTH_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-        run: python scripts/import_impact.py
+        run: python3 scripts/sync_impact_products.py prepare
+      - name: Save encrypted pre-import backup
+        if: env.SYNC_MODE == 'sync'
+        uses: actions/upload-artifact@v4
+        with:
+          name: impact-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/zoe-impact-sync/products-before.enc
+          if-no-files-found: error
+          retention-days: 14
+      - name: Apply validated plan and verify database
+        if: env.SYNC_MODE == 'sync'
+        env:
+          IMPACT_ACCOUNT_SID: ${{ secrets.IMPACT_ACCOUNT_SID }}
+          IMPACT_AUTH_TOKEN: ${{ secrets.IMPACT_AUTH_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 scripts/sync_impact_products.py apply
+      - name: Remove temporary private files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/zoe-impact-sync"
