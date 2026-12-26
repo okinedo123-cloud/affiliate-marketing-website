@@ -1,0 +1,27 @@
+name: Audit New Impact Catalogs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/impact-new-catalog-audit.yml"
+      - "scripts/impact_new_catalog_audit.py"
+permissions:
+  contents: read
+concurrency:
+  group: impact-new-catalog-audit
+  cancel-in-progress: false
+jobs:
+  new-catalog-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Read new catalogs and compare inventory
+        env:
+          IMPACT_ACCOUNT_SID: ${{ secrets.IMPACT_ACCOUNT_SID }}
+          IMPACT_AUTH_TOKEN: ${{ secrets.IMPACT_AUTH_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 scripts/impact_new_catalog_audit.py
