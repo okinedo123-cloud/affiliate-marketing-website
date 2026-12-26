@@ -7,8 +7,8 @@
 <meta name="description" content="Discover kitchen essentials, cycling gear, automotive tools, electronics and business software from our affiliate retail partners.">
 <link rel="canonical" href="https://zoeamazingshop.com/">
 <meta name="theme-color" content="#173c34">
-<link rel="stylesheet" href="assets/style.css">
-<script src="assets/store.js" defer></script>
+<link rel="stylesheet" href="assets/style.css?v=partners1">
+<script src="assets/store.js?v=partners1" defer></script>
 </head>
 <body>
 <a class="skip" href="#products">Skip to products</a>
@@ -26,6 +26,7 @@
     <button type="button" data-niche="auto">Automotive</button>
     <button type="button" data-niche="electronics">Electronics</button>
     <button type="button" data-niche="home">Home &amp; Garden</button>
+    <button type="button" data-niche="travel">Travel</button>
     <button type="button" data-niche="software">Business &amp; Software</button>
     <a href="#niches">All departments ↓</a>
   </nav></div>
@@ -45,15 +46,15 @@
     <section id="niches" class="section departments">
       <div class="section-head"><div><h2>Explore departments</h2></div><button class="subtle" id="toggleDepartments" type="button" aria-expanded="false" aria-controls="moreDepartments">All departments <span aria-hidden="true">+</span></button></div>
       <div class="department-grid" id="departmentGrid">
-        <button type="button" class="department department-kitchen" data-niche="kitchen"><span class="department-image"><img data-dept-image="kitchen" alt="" loading="lazy"><span class="department-placeholder">Kitchen essentials</span></span><span class="department-name">Kitchen &amp; Dining <span>↗</span></span><small data-dept-count="kitchen">Explore essentials</small></button>
-        <button type="button" class="department department-sports" data-niche="sports"><span class="department-image"><img data-dept-image="sports" alt="" loading="lazy"><span class="department-placeholder">Cycling &amp; gear</span></span><span class="department-name">Sports &amp; Outdoors <span>↗</span></span><small data-dept-count="sports">Explore gear</small></button>
-        <button type="button" class="department department-auto" data-niche="auto"><span class="department-image"><img data-dept-image="auto" alt="" loading="lazy"><span class="department-placeholder">Diagnostic tools</span></span><span class="department-name">Automotive <span>↗</span></span><small data-dept-count="auto">Explore accessories</small></button>
-        <button type="button" class="department department-electronics" data-niche="electronics"><span class="department-image"><img data-dept-image="electronics" alt="" loading="lazy"><span class="department-placeholder">Tech &amp; devices</span></span><span class="department-name">Electronics <span>↗</span></span><small data-dept-count="electronics">Explore technology</small></button>
-        <button type="button" class="department department-home" data-niche="home"><span class="department-image"><img data-dept-image="home" alt="" loading="lazy"><span class="department-placeholder">Home essentials</span></span><span class="department-name">Home &amp; Garden <span>↗</span></span><small data-dept-count="home">Explore home</small></button>
-        <button type="button" class="department department-software" data-niche="software"><span class="department-image software-visual"><span class="software-icon">H<span>10</span></span><span>Helium 10</span></span><span class="department-name">Business &amp; Software <span>↗</span></span><small data-dept-count="software">Explore software offers</small></button>
+        <button type="button" class="department department-kitchen" data-niche="kitchen"><span class="department-image"><img data-dept-image="kitchen" alt="" loading="lazy"><span class="department-placeholder">Kitchen essentials</span></span><span class="department-name">Kitchen &amp; Dining <span>↗</span></span><small data-dept-count="kitchen">2 partner offers</small></button>
+        <button type="button" class="department department-sports" data-niche="sports"><span class="department-image"><img data-dept-image="sports" alt="" loading="lazy"><span class="department-placeholder">Cycling &amp; gear</span></span><span class="department-name">Sports &amp; Outdoors <span>↗</span></span><small data-dept-count="sports">1 partner offer</small></button>
+        <button type="button" class="department department-auto" data-niche="auto"><span class="department-image"><img data-dept-image="auto" alt="" loading="lazy"><span class="department-placeholder">Diagnostic tools</span></span><span class="department-name">Automotive <span>↗</span></span><small data-dept-count="auto">1 partner offer</small></button>
+        <button type="button" class="department department-electronics" data-niche="electronics"><span class="department-image"><img data-dept-image="electronics" alt="" loading="lazy"><span class="department-placeholder">Tech &amp; devices</span></span><span class="department-name">Electronics <span>↗</span></span><small data-dept-count="electronics">1 partner offer</small></button>
+        <button type="button" class="department department-travel" data-niche="travel"><span class="department-image travel-photo" role="img" aria-label="Illustrative waterfront vacation scene"></span><span class="department-name">Travel <span>↗</span></span><small data-dept-count="travel">10 travel offers</small></button>
+        <button type="button" class="department department-software" data-niche="software"><span class="department-image software-visual"><span class="software-icon">H<span>10</span></span><span>Helium 10</span></span><span class="department-name">Business &amp; Software <span>↗</span></span><small data-dept-count="software">3 partner offers</small></button>
       </div>
       <div id="moreDepartments" class="more-departments" hidden>
-        <button data-niche="fashion">Fashion &amp; Accessories</button><button data-niche="beauty">Beauty &amp; Personal Care</button><button data-niche="health">Health &amp; Wellness</button><button data-niche="tools">Tools &amp; Home Improvement</button><button data-niche="travel">Travel</button><button data-niche="other">Other Products</button>
+        <button data-niche="fashion">Fashion &amp; Accessories</button><button data-niche="beauty">Beauty &amp; Personal Care</button><button data-niche="health">Health &amp; Wellness</button><button data-niche="tools">Tools &amp; Home Improvement</button><button data-niche="home">Home &amp; Garden</button><button data-niche="other">Other Products</button>
       </div>
     </section>
     <section id="products" class="section catalog" aria-labelledby="currentNicheTitle">
@@ -64,7 +65,7 @@
           <label for="categoryFilter">Department</label><select id="categoryFilter"><option value="all">All departments</option><option value="kitchen">Kitchen &amp; Dining</option><option value="sports">Sports, Cycling &amp; Outdoors</option><option value="auto">Automotive</option><option value="home">Home &amp; Garden</option><option value="electronics">Electronics &amp; Technology</option><option value="fashion">Fashion &amp; Accessories</option><option value="beauty">Beauty &amp; Personal Care</option><option value="health">Health &amp; Wellness</option><option value="tools">Tools &amp; Home Improvement</option><option value="travel">Travel</option><option value="software">Business &amp; Software</option><option value="other">Other Products</option></select>
           <label for="brandFilter">Brand</label><select id="brandFilter"><option value="all">All brands</option></select>
           <label for="priceFilter">Price range (USD)</label><select id="priceFilter"><option value="all">Any price</option><option value="under25">Under $25</option><option value="25to50">$25 – $49.99</option><option value="50to100">$50 – $99.99</option><option value="100to250">$100 – $249.99</option><option value="250plus">$250 and up</option></select>
-          <p class="filter-note">Prices and stock may change. Confirm details on the retailer’s website.</p>
+          <p class="filter-note">Prices and availability may change. Partner offers with no fixed price appear under Any price. Confirm details on the partner’s website.</p>
         </aside>
         <div class="results">
           <div class="results-toolbar"><span id="rangeInfo">Fetching listings</span><label for="sortFilter">Sort by <select id="sortFilter"><option value="featured">Featured</option><option value="name">Name A–Z</option><option value="priceAsc">Price: low to high (USD)</option><option value="priceDesc">Price: high to low (USD)</option></select></label></div>
@@ -79,7 +80,7 @@
 </main>
 <footer id="about"><div class="wrap footer-grid">
   <div><a class="logo footer-logo" href="index.html"><span class="logo-mark">Z<span>.</span></span><span class="logo-text">ZOE<span>AMAZING SHOP</span></span></a><p>An independent affiliate marketplace helping you discover products and services from participating brands.</p></div>
-  <div><h3>Explore</h3><a href="#niches">Departments</a><a href="#products">Products</a><a href="#business">Business software</a><a href="#brands">Brands</a></div>
+  <div><h3>Explore</h3><a href="#niches">Departments</a><a href="#products">Products</a><button type="button" class="footer-travel" data-niche="travel">Travel</button><a href="#business">Business software</a><a href="#brands">Brands</a></div>
   <div><h3>Information</h3><a href="about.html">About this shop</a><a href="affiliate-disclosure.html">Affiliate disclosure</a><a href="privacy.html">Privacy information</a><a href="terms.html">Terms of use</a></div>
   <div id="disclosure"><h3>Affiliate disclosure</h3><p>We may earn a commission when you purchase through qualifying affiliate links, at no additional cost to you. Purchases are completed on the merchant’s website.</p></div>
 </div><div class="wrap footer-bottom"><span>© <span id="year">2026</span> ZOE Amazing Shop</span><span>Prices, availability and offers may change.</span></div></footer>

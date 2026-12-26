@@ -6,6 +6,32 @@ const SUPABASE_KEY = "sb_publishable_agC9QXDTsSnQ2wooArot0Q_meElOOkY";
 const BATCH = 1000, PER_PAGE = 24;
 const TITLES = {all:"Discover products",kitchen:"Kitchen & Dining",sports:"Sports, Cycling & Outdoors",auto:"Automotive",home:"Home & Garden",electronics:"Electronics & Technology",fashion:"Fashion & Accessories",beauty:"Beauty & Personal Care",health:"Health & Wellness",tools:"Tools & Home Improvement",travel:"Travel",software:"Business & Software",other:"Other Products"};
 const HELIUM = "https://i.helium10.com/VOK9x3";
+// Direct booking and rewards offers, separate from the product database.
+// Use only approved tracking links supplied by the store owner.
+const TRAVEL_OFFERS = [
+  {id:"travel:pelago",brand:"Pelago by Singapore Airlines",label:"Tours & experiences",title:"Explore tours, attractions and activities",description:"Discover things to do, sightseeing tours, attractions and travel experiences.",keywords:"travel vacation tours attractions tickets activities experiences sightseeing Singapore",url:"https://pelago.pxf.io/jRA6v0",logo:"https://cdn4.impact.com/display-campaign-image/137872.gif",button:"Explore experiences",type:"booking",style:"pelago"},
+  {id:"travel:trip1",brand:"trip1",label:"Hotels & stays",title:"Find accommodation for your next trip",description:"Explore hotel and accommodation offers. Search your destination and dates on the partner site.",keywords:"travel hotel hotels accommodation stays vacation lodging rooms",url:"https://trivialou.pxf.io/KB116x",logo:"https://cdn2.impact.com/display-logo-via-campaign/53191.gif",button:"Find accommodation",type:"booking",style:"trip1"},
+  {id:"travel:copa",brand:"Copa Airlines ConnectMiles",label:"Airline rewards",title:"Explore ConnectMiles reward miles",description:"Purchase eligible ConnectMiles reward miles for your future travel plans. This is a miles offer, not a flight booking.",keywords:"travel copa connectmiles airline loyalty rewards miles points award flight",url:"https://copa.sjv.io/mOxbKq",button:"Explore reward miles",type:"rewards",style:"copa"},
+  {"id":"travel:hilton","brand":"Hilton Honors","label":"Hotel rewards","title":"Explore Hilton Honors points","description":"Purchase eligible Hilton Honors points for future reward stays. Check the program terms and redemption availability.","keywords":"travel hilton honors hotel loyalty rewards points accommodation","url":"https://hilton.ijrn.net/DyD16o","button":"Explore reward points","type":"rewards","style":"hotelrewards"},
+  {"id":"travel:hyatt","brand":"World of Hyatt","label":"Hotel rewards","title":"Explore World of Hyatt points","description":"Purchase eligible World of Hyatt points for future reward stays. Hotel bookings are not included in this offer.","keywords":"travel hyatt world of hyatt hotel loyalty rewards points accommodation","url":"https://hyatt.jewn.net/3JbAzr","button":"Explore reward points","type":"rewards","style":"hotelrewards"},
+  {"id":"travel:jetblue","brand":"JetBlue TrueBlue","label":"Airline rewards","title":"Explore TrueBlue reward points","description":"Purchase eligible TrueBlue points through the partner offer. Check the program terms before buying.","keywords":"travel jetblue trueblue airline loyalty rewards points","url":"https://jetblue.jyeh.net/MKJJLK","button":"Explore reward points","type":"rewards","style":"airline"},
+  {"id":"travel:flyingblue","brand":"Air France–KLM Flying Blue","label":"Airline rewards","title":"Explore Flying Blue reward miles","description":"Discover Flying Blue miles offers and current eligibility. Reward miles are not flight tickets.","keywords":"travel air france klm flying blue airline loyalty rewards miles points","url":"https://afklm.tcux.net/N9APxv","button":"Explore reward miles","type":"rewards","style":"airline"},
+  {"id":"travel:alaska","brand":"Alaska Airlines Atmos Rewards","label":"Airline rewards","title":"Explore Atmos Rewards points","description":"Discover eligible Alaska Airlines Atmos Rewards points offers for future travel. Check the partner’s terms.","keywords":"travel alaska airlines atmos rewards airline loyalty points miles","url":"https://alaska.gqco.net/YRWoAm","button":"Explore reward points","type":"rewards","style":"airline"},
+  {"id":"travel:southwest","brand":"Southwest Airlines Rapid Rewards","label":"Airline rewards","title":"Explore Rapid Rewards points","description":"Purchase eligible Rapid Rewards points and review the applicable program terms before buying.","keywords":"travel southwest airlines rapid rewards airline loyalty points","url":"https://swa.eyjo.net/3J616X","button":"Explore reward points","type":"rewards","style":"airline"},
+  {"id":"travel:united","brand":"United Airlines MileagePlus","label":"Airline rewards","title":"Explore MileagePlus reward miles","description":"Purchase eligible MileagePlus miles for future award travel. This is a miles offer, not a flight booking.","keywords":"travel united airlines mileageplus airline loyalty rewards miles points","url":"https://united.elfm.net/9VRRYy","button":"Explore reward miles","type":"rewards","style":"airline"}
+];
+// Partner offers supplement catalog listings. They are not product records.
+const PARTNER_OFFERS = [
+  ...TRAVEL_OFFERS.map(o=>({...o,departments:["travel"]})),
+  {"id":"innova","brand":"Innova Electronics","departments":["auto"],"label":"Automotive diagnostics","title":"Explore Innova diagnostic tools","description":"Browse automotive code readers, OBD2 scanners, multimeters and diagnostic accessories.","keywords":"automotive car vehicle obd obd2 scanner repair diagnostics multimeter","url":"https://innovaelectronics.sjv.io/QYooQ3","logo":"https://cdn3.impact.com/display-campaign-image/161650.gif","button":"Shop Innova","style":"automotive"},
+  {"id":"protoarc","brand":"ProtoArc","departments":["electronics","home"],"label":"Ergonomic workspace","title":"Discover ergonomic workspace products","description":"Explore ergonomic keyboards, mice, office chairs and workspace accessories.","keywords":"electronics home office chair keyboard mouse ergonomic workspace peripherals","url":"https://protoarc.sjv.io/oNZ4QO","logo":"https://cdn2.impact.com/display-campaign-image/171962.gif","button":"Shop ProtoArc","style":"technology"},
+  {"id":"chefman","brand":"Chefman","departments":["kitchen"],"label":"Kitchen appliances","title":"Explore Chefman kitchen essentials","description":"Browse countertop appliances, air fryers, kettles, coffee makers and other kitchen products.","keywords":"kitchen dining cooking appliance air fryer kettle coffee microwave toaster","url":"https://chefman.pxf.io/en99Wz","button":"Shop Chefman","style":"kitchen"},
+  {"id":"dowan","brand":"DOWAN","departments":["kitchen","home"],"label":"Dining & homeware","title":"Discover DOWAN home and tableware","description":"Explore bowls, plates, dinnerware and other products for the home.","keywords":"kitchen dining home garden tableware ceramic bowls plates decor","url":"https://dowanllc.pxf.io/1G00Nm","button":"Shop DOWAN","style":"homeware"},
+  {"id":"sidi","brand":"Sidi","departments":["sports"],"label":"Cycling & outdoor gear","title":"Explore Sidi footwear and gear","description":"Browse cycling shoes, performance footwear and related gear and accessories.","keywords":"sports cycling outdoors bicycle footwear shoes gear accessories","url":"https://sidisportsrl.pxf.io/gRjjE9","button":"Shop Sidi","style":"sports"},
+  {"id":"helium10","brand":"Helium 10","departments":["software"],"label":"E-commerce software","title":"Explore e-commerce research and seller tools","description":"Discover product research, listing optimization and business analytics for Amazon and TikTok Shop sellers.","keywords":"software business helium10 amazon tiktok shop seller ecommerce product research analytics","url":"https://i.helium10.com/VOK9x3","logo":"https://cdn2.impact.com/display-campaign-image/147811.gif","button":"Explore Helium 10","style":"technology"},
+  {"id":"zerobounce","brand":"ZeroBounce","departments":["software"],"label":"Email & marketing software","title":"Explore email validation tools","description":"Discover email verification and related tools for businesses managing email lists and communications.","keywords":"software business email verification validation marketing list email deliverability zerobounce","url":"https://aff.zerobounce.net/zzKGzW","button":"Explore ZeroBounce","style":"technology"},
+  {"id":"martinic","brand":"Martinic Audio","departments":["software"],"label":"Music production software","title":"Explore music and audio plugins","description":"Discover virtual instruments and audio software for music production.","keywords":"software music audio digital plugins virtual instruments synthesizer production","url":"https://martinic.evyy.net/552JW9","button":"Explore Martinic Audio","style":"technology"}
+];
 const $ = id => document.getElementById(id);
 const search = $("searchInput"), category = $("categoryFilter"), brand = $("brandFilter"), price = $("priceFilter"), sort = $("sortFilter");
 let products = [], filtered = [], page = 1, status = "loading", loadGeneration = 0;
@@ -15,16 +41,25 @@ function brandKey(p) {
   if (/\bsidi\b/.test(t)) return "sidi";
   if (/innova/.test(t)) return "innova";
   if (/\bdowan\b/.test(t)) return "dowan";
+  if (/protoarc/.test(t))return "protoarc";
+  if (/helium\s*10/.test(t))return "helium10";
+  if (/zerobounce/.test(t))return "zerobounce";
+  if (/martinic/.test(t))return "martinic";
+  const travelKeys=[["pelago","pelago"],["trip1","trip1"],["connectmiles","copa"],["hilton honors","hilton"],["world of hyatt","hyatt"],["trueblue","jetblue"],["flying blue","flyingblue"],["atmos rewards","alaska"],["rapid rewards","southwest"],["mileageplus","united"]];
+  for(const [term,id] of travelKeys){if(t.includes(term))return "travel:"+id;}
   return t || "other";
 }
 function brandName(p) {
   const b = brandKey(p);
   if(b==="sidi")return "Sidi"; if(b==="innova")return "Innova";
   if(b==="chefman")return "Chefman"; if(b==="dowan")return "Dowan";
+  const partner=PARTNER_OFFERS.find(o=>o.id===b);
+  if(partner)return partner.brand;
   return String(p.brand || p.merchant || "Other brands").replace(/\s+migration\b/ig,"").trim();
 }
 function niche(p) {
   const b = norm(p.brand)+" "+norm(p.merchant), t = norm([p.category,p.subcategory,p.title].filter(Boolean).join(" "));
+  if(brandKey(p).startsWith("travel:"))return "travel";
   if (/innova/.test(b) || /\b(obd[12]?|automotive|car scanner|car diagnostic|vehicle diagnostic|code reader|car adapter)\b/.test(t)) return "auto";
   if (/chefman|dowan/.test(b)) return "kitchen";
   if (/sidi/.test(b)) return "sports";
@@ -78,23 +113,44 @@ function createCard(p){
   a.append(make("span","","↗"));a.setAttribute("aria-label","View "+p.title+" at retailer (affiliate link)");
   info.append(make("div","brand",brandName(p)),title,make("div","price",formatPrice(p)),make("div","price-note","Retailer price · may change"),a);article.append(photo,info);return article;
 }
-function heliumCard(){
-  const card=make("article","product-card"),img=make("div","product-image software-visual"),mark=make("span","software-icon","H10"),info=make("div","product-info");img.append(mark,make("span","","Helium 10"));info.append(make("div","brand","Helium 10"),make("h3","product-title","E-commerce research and seller tools"),make("div","price","See plans"),make("div","price-note","Affiliate software offer"),link("Explore Helium 10 ↗",HELIUM,"shop-button"));card.append(img,info);return card;
+function partnerCard(offer){
+  const card=make("article","product-card travel-card"),
+    image=make("div","product-image travel-brand "+offer.style),
+    name=make("span","travel-brand-name",offer.brand),
+    info=make("div","product-info");
+  image.append(name);
+  if(offer.logo){
+    const img=make("img");img.src=offer.logo;img.alt=offer.brand;img.loading="lazy";
+    img.addEventListener("load",()=>{name.hidden=true;},{once:true});
+    img.addEventListener("error",()=>{img.remove();name.hidden=false;},{once:true});
+    image.append(img);
+  }
+  info.append(make("div","brand",offer.label),make("h3","product-title",offer.title),
+    make("p","travel-description",offer.description),
+    make("div","price","See partner for pricing"),make("div","price-note","Affiliate offer · terms and availability may change"),
+    link(offer.button+" ↗",offer.url,"shop-button"));
+  card.append(image,info);return card;
+}
+function matchingPartnerOffers(){
+  const words=norm(search.value).replace(/helium10/g,"helium 10").split(" ").filter(Boolean);
+  if((category.value==="all"&&words.length===0&&brand.value==="all")||price.value!=="all")return [];
+  const matches=PARTNER_OFFERS.filter(o=>(category.value==="all"||o.departments.includes(category.value))&&(brand.value==="all"||brand.value===o.id)&&words.every(w=>norm([o.brand,o.title,o.label,o.description,o.keywords,...o.departments.map(d=>TITLES[d])].join(" ")).includes(w)));
+  return sort.value==="name"?matches.sort((a,b)=>a.title.localeCompare(b.title)):matches;
 }
 function priceMatch(p){
   if(price.value==="all")return true;if(currency(p)!=="USD")return false;
   const n=amount(p);if(n===null)return false;
   return {under25:n<25,"25to50":n>=25&&n<50,"50to100":n>=50&&n<100,"100to250":n>=100&&n<250,"250plus":n>=250}[price.value]??true;
 }
-function softwareMatches(){
-  const words=norm(search.value).replace(/helium10/g,"helium 10").split(" ").filter(Boolean);
-  return (category.value==="software"||(category.value==="all"&&words.length>0))&&brand.value==="all"&&price.value==="all"&&words.every(x=>"helium 10 amazon tiktok shop seller ecommerce software business digital product research listing optimization analytics".includes(x));
-}
 function applyFilters(reset=true){
   if(reset)page=1;
   document.querySelectorAll("[data-niche]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.niche===category.value)));
   $("currentNicheTitle").textContent=TITLES[category.value]||"Discover products";
-  if(status!=="ready")return;
+  if(status!=="ready"){
+    if(matchingPartnerOffers().length){filtered=[];render();}
+    else renderCatalogStatus();
+    return;
+  }
   const words=norm(search.value).split(" ").filter(Boolean);
   filtered=products.filter(p=>(category.value==="all"||p._niche===category.value)&&(brand.value==="all"||p._brand===brand.value)&&priceMatch(p)&&words.every(w=>p._search.includes(w)));
   if(sort.value==="featured")filtered=featuredOrder(filtered);
@@ -109,23 +165,27 @@ function applyFilters(reset=true){
 }
 function render(){
   const grid=$("productGrid");grid.setAttribute("aria-busy","false");grid.replaceChildren();
-  const showSoftware=softwareMatches(), total=filtered.length+(showSoftware?1:0), totalPages=Math.max(1,Math.ceil(total/PER_PAGE));
+  const offers=matchingPartnerOffers(), total=filtered.length+offers.length, totalPages=Math.max(1,Math.ceil(total/PER_PAGE));
   page=Math.min(Math.max(1,page),totalPages);
-  $("productCount").textContent=filtered.length.toLocaleString()+" product"+(filtered.length===1?"":"s")+(showSoftware?" + 1 software offer":" available");
+  const counts=[];
+  if(filtered.length||!offers.length)counts.push(filtered.length.toLocaleString()+" product"+(filtered.length===1?"":"s"));
+  if(offers.length)counts.push(offers.length+(category.value==="travel"?" travel offer":" partner offer")+(offers.length===1?"":"s"));
+  $("productCount").textContent=counts.join(" + ")+" available"+(status!=="ready"?" · catalog "+(status==="error"?"unavailable":"loading"):"");
   if(!total){
     $("rangeInfo").textContent="No matching listings";
     const e=make("div","empty-state");e.append(make("h3","","No matching listings yet"),make("p","","Try another department, a different search, or reset your filters."));
     const btn=make("button","subtle","Browse all products");btn.addEventListener("click",()=>resetFilters(false));e.append(btn);grid.append(e);$("pagination").hidden=true;return;
   }
   const start=(page-1)*PER_PAGE;
-  const items=showSoftware?[null,...filtered]:filtered;
-  grid.append(...items.slice(start,start+PER_PAGE).map(p=>p?createCard(p):heliumCard()));
+  const items=[...offers.map(o=>({partnerOffer:o})),...filtered];
+  grid.append(...items.slice(start,start+PER_PAGE).map(p=>p.partnerOffer?partnerCard(p.partnerOffer):createCard(p)));
   $("rangeInfo").textContent="Showing "+(start+1)+"–"+Math.min(start+PER_PAGE,total)+" of "+total.toLocaleString();
   $("pagination").hidden=totalPages<=1;$("pageInfo").textContent="Page "+page+" of "+totalPages;
   $("previousButton").disabled=page<=1;$("nextButton").disabled=page>=totalPages;
 }
 function updateBrandOptions(){
   const map=new Map();for(const p of products){if(category.value==="all"||p._niche===category.value)map.set(p._brand,brandName(p));}
+  for(const o of PARTNER_OFFERS){if(category.value==="all"||o.departments.includes(category.value))map.set(o.id,o.brand);}
   const selected=brand.value;
   brand.replaceChildren(new Option("All brands","all"),...[...map].sort((a,b)=>a[1].localeCompare(b[1])).map(([key,name])=>new Option(name,key)));
   brand.value=map.has(selected)?selected:"all";
@@ -137,19 +197,37 @@ function updateDepartments(){
   const buckets=new Map();for(const p of featuredOrder(products)){if(!buckets.has(p._niche))buckets.set(p._niche,[]);buckets.get(p._niche).push(p);}
   for(const node of document.querySelectorAll("[data-dept-count]")){
     const key=node.dataset.deptCount,n=buckets.get(key)?.length||0;
-    node.textContent=key==="software"?(n?n+" products + 1 offer":"1 software offer"):(n?n.toLocaleString()+" products":"No listings yet");
+    const offerCount=PARTNER_OFFERS.filter(o=>o.departments.includes(key)).length;
+    const parts=[];
+    if(n)parts.push(n.toLocaleString()+" product"+(n===1?"":"s"));
+    if(offerCount)parts.push(offerCount+(key==="travel"?" travel offer":" partner offer")+(offerCount===1?"":"s"));
+    node.textContent=parts.join(" + ")||(status==="ready"?"No listings yet":"Catalog unavailable");
   }
   for(const img of document.querySelectorAll("[data-dept-image]")){
     const items=buckets.get(img.dataset.deptImage)||[], item=items.find(p=>!isAccessory(p)&&safeURL(p.image_url,true))||items.find(p=>safeURL(p.image_url,true));
     img.addEventListener("error",()=>{img.removeAttribute("src");},{once:true});
     if(item)img.src=safeURL(item.image_url,true);
   }
-  const counts=new Map();for(const p of products){const v=counts.get(p._brand)||{name:brandName(p),count:0};v.count++;counts.set(p._brand,v);}
+  const counts=new Map();for(const p of products){const v=counts.get(p._brand)||{name:brandName(p),count:0,partner:false};v.count++;counts.set(p._brand,v);}
+  for(const o of PARTNER_OFFERS){const v=counts.get(o.id)||{name:o.brand,count:0};v.name=o.brand;v.partner=true;counts.set(o.id,v);}
   const tiles=$("brandTiles");tiles.replaceChildren();
-  for(const [key,{name,count}] of [...counts].sort((a,b)=>b[1].count-a[1].count)){
-    const button=make("button","brand-tile",name);button.append(make("small","",count.toLocaleString()+" products"));button.addEventListener("click",()=>{resetFilters();brand.value=key;applyFilters();scrollProducts();});tiles.append(button);
+  for(const [key,{name,count,partner}] of [...counts].sort((a,b)=>b[1].count-a[1].count||a[1].name.localeCompare(b[1].name))){
+    const button=make("button","brand-tile",name),parts=[];
+    if(count)parts.push(count.toLocaleString()+" products");
+    if(partner)parts.push("Partner offer");
+    button.append(make("small","",parts.join(" + ")));
+    button.addEventListener("click",()=>{resetFilters();brand.value=key;applyFilters();scrollProducts();});
+    tiles.append(button);
   }
-  const h=link("Helium 10",HELIUM,"brand-tile");h.append(make("small","","Software offer ↗"));tiles.append(h);
+}
+function renderCatalogStatus(){
+  $("pagination").hidden=true;
+  if(status==="loading"){
+    $("productGrid").setAttribute("aria-busy","true");$("productGrid").replaceChildren(make("div","loading-message","Loading our product catalog…"));$("productCount").textContent="Loading products…";$("rangeInfo").textContent="Fetching listings";return;
+  }
+  $("productCount").textContent="Catalog temporarily unavailable";$("rangeInfo").textContent="Please try again";$("productGrid").setAttribute("aria-busy","false");
+  const e=make("div","empty-state");e.append(make("h3","","We couldn’t load the catalog"),make("p","","Check your internet connection and retry. Direct partner offers are still available. Select a department or brand to browse them."));
+  const retry=make("button","primary","Retry loading products");retry.addEventListener("click",loadProducts);e.append(retry);$("productGrid").replaceChildren(e);
 }
 async function loadProducts(){
   const token=++loadGeneration;status="loading";$("productGrid").setAttribute("aria-busy","true");$("productGrid").replaceChildren(make("div","loading-message","Loading our product catalog…"));$("productCount").textContent="Loading products…";$("pagination").hidden=true;
@@ -168,7 +246,7 @@ async function loadProducts(){
   }catch(err){
     if(token!==loadGeneration)return;
     console.error("ZOE catalog:",err.message);
-    status="error";$("productCount").textContent="Catalog temporarily unavailable";$("rangeInfo").textContent="Please try again";$("productGrid").setAttribute("aria-busy","false");const e=make("div","empty-state");e.append(make("h3","","We couldn’t load the catalog"),make("p","","Check your internet connection, then try again. The software offer below remains available."));const retry=make("button","primary","Retry loading products");retry.addEventListener("click",loadProducts);e.append(retry);$("productGrid").replaceChildren(e);$("brandTiles").replaceChildren(link("Helium 10 ↗",HELIUM,"brand-tile"));
+    status="error";updateBrandOptions();updateDepartments();applyFilters();
   }
 }
 document.querySelectorAll("[data-niche]").forEach(b=>b.addEventListener("click",()=>selectNiche(b.dataset.niche)));
@@ -181,4 +259,6 @@ $("resetFilters").addEventListener("click",()=>resetFilters());
 $("previousButton").addEventListener("click",()=>{if(page>1){page--;render();scrollProducts();}});
 $("nextButton").addEventListener("click",()=>{page++;render();scrollProducts();});
 $("year").textContent=new Date().getFullYear();
+updateBrandOptions();
+updateDepartments();
 loadProducts();
