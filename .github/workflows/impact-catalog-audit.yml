@@ -10,7 +10,7 @@ permissions:
 jobs:
   catalog-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: List accessible Impact catalogs (read-only)
         env:
@@ -95,4 +95,123 @@ jobs:
               print("Catalog", clean(row.get("Id")), "| Brand", clean(row.get("CampaignName") or row.get("AdvertiserName")), "| Currency", clean(row.get("Currency")), "| Items", clean(row.get("NumberOfItems")), "| Name", clean(row.get("Name")))
           print("Total distinct catalogs:", len(found))
           print("Read-only audit completed. No products, database records, or existing workflows were changed.")
+          PY
+      - name: Check six USD catalog item feeds and existing product IDs (read-only)
+        env:
+          IMPACT_ACCOUNT_SID: ${{ secrets.IMPACT_ACCOUNT_SID }}
+          IMPACT_AUTH_TOKEN: ${{ secrets.IMPACT_AUTH_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, sys, json, base64
+          from urllib.request import Request, build_opener, HTTPRedirectHandler
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import quote, urlencode, urlsplit
+          sid = os.environ.get("IMPACT_ACCOUNT_SID", "").strip()
+          token = os.environ.get("IMPACT_AUTH_TOKEN", "").strip()
+          db_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+          db_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+          feeds = [("34536","Chefman","chefman"),("32698","DOWAN LLC","dowan"),("33598","Innova Electronics","innova"),("6016","Martinic Audio","martinic"),("36142","ProtoArc","protoarc"),("33784","Sidi","sidi")]
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener = build_opener(NoRedirect())
+          def clean(value):
+              text = " ".join(str(value if value is not None else "-").split())
+              for secret in (sid, token, db_key):
+                  if secret:
+                      text = text.replace(secret,"[redacted]")
+              if text.startswith(("http://","https://","ftp://")):
+                  return "URL present"
+              return text[:120]
+          def request_json(url, headers):
+              with opener.open(Request(url,headers=headers),timeout=40) as result:
+                  return result.status, json.load(result), dict(result.headers)
+          auth = base64.b64encode((sid + ":" + token).encode()).decode()
+          headers = {"Accept":"application/json","Authorization":"Basic " + auth}
+          selected_fields = {
+              "id","catalogitemid","uniquemerchantsku","sku","mpn","productid",
+              "name","productname","title","currency","price","saleprice","currentprice",
+              "stockavailability","availability","stock","category","subcategory","brand","manufacturer",
+              "producturl","trackingurl","url","imageurl","image","landingpageurl"
+          }
+          def key_name(name):
+              return "".join(c for c in str(name).lower() if c.isalnum())
+          def sample(row):
+              for name,value in sorted(row.items(), key=lambda x: str(x[0])):
+                  normalized=key_name(name)
+                  if normalized not in selected_fields:
+                      continue
+                  if ("url" in normalized or normalized=="image") and value:
+                      print("    ",clean(name),": present")
+                  elif isinstance(value,(str,int,float,bool,type(None))):
+                      print("    ",clean(name),":",clean(value))
+                  elif isinstance(value,dict):
+                      print("    ",clean(name),": object fields",", ".join(clean(k) for k in sorted(value)))
+                  elif isinstance(value,list):
+                      print("    ",clean(name),": list with",len(value),"items")
+          failures=0
+          print("=== USD CATALOG ITEM SAMPLES ===")
+          for catalog,brand,merchant_filter in feeds:
+              print()
+              print("Catalog",catalog,"|",brand)
+              path="/Mediapartners/"+quote(sid,safe="")+"/Catalogs/"+quote(catalog,safe="")+"/Items"
+              url="https://api.impact.com"+path+"?PageSize=2&Page=1"
+              try:
+                  status,payload,response_headers=request_json(url,headers)
+                  print("  HTTP status:",status)
+                  if not isinstance(payload,dict):
+                      print("  Unexpected non-object response.")
+                      failures+=1
+                      continue
+                  print("  Response keys:",", ".join(clean(k) for k in sorted(payload)))
+                  rows=next((payload[k] for k in ("Items","CatalogItems","Products","Records") if isinstance(payload.get(k),list)),None)
+                  if rows is None:
+                      print("  No recognized item array. Candidate arrays:",", ".join(clean(k) for k,v in payload.items() if isinstance(v,list)))
+                      failures+=1
+                      continue
+                  print("  Returned rows:",len(rows))
+                  for key in ("@page","@numpages","@pagesize","@total","@totalcount","Total","TotalCount"):
+                      if key in payload:
+                          print("  ",clean(key),":",clean(payload[key]))
+                  print("  Next-page reference present:",bool(payload.get("@nextpageuri") or payload.get("NextPageUri") or payload.get("nextPageUri")))
+                  if rows and isinstance(rows[0],dict):
+                      print("  Item fields:",", ".join(clean(k) for k in sorted(rows[0])))
+                      print("  First item sample (URLs redacted):")
+                      sample(rows[0])
+                  else:
+                      print("  Feed did not return an item sample.")
+                      failures+=1
+              except HTTPError as exc:
+                  print("  HTTP status:",exc.code,"(item sample unavailable)")
+                  failures+=1
+              except (URLError,TimeoutError,ValueError,TypeError):
+                  print("  Network or response-format error; feed was not modified.")
+                  failures+=1
+              if db_url and db_key and urlsplit(db_url).scheme=="https":
+                  db_headers={"Accept":"application/json","apikey":db_key,"Prefer":"count=exact","Range-Unit":"items","Range":"0-1"}
+                  if db_key.startswith("eyJ"):
+                      db_headers["Authorization"]="Bearer "+db_key
+                  query=urlencode({"select":"external_id,merchant,sku,title,currency","network":"eq.Impact","merchant":"ilike.*"+merchant_filter+"*","order":"external_id.asc"})
+                  try:
+                      db_status,db_rows,db_response_headers=request_json(db_url+"/rest/v1/products?"+query,db_headers)
+                      print("  Existing database sample:",db_status,"| record range:",clean(db_response_headers.get("Content-Range") or db_response_headers.get("content-range")))
+                      if isinstance(db_rows,list):
+                          for row in db_rows[:2]:
+                              print("    ", " | ".join(k+"="+clean(row.get(k)) for k in ("external_id","merchant","sku","title","currency")))
+                  except HTTPError as exc:
+                      print("  Database sample HTTP status:",exc.code)
+                      failures+=1
+                  except (URLError,TimeoutError,ValueError,TypeError):
+                      print("  Database sample unavailable.")
+                      failures+=1
+              else:
+                  print("  Database credentials are unavailable; skipped database sample.")
+                  failures+=1
+          print()
+          print("Item/DB sample checks needing attention:",failures)
+          print("READ-ONLY: no listings or database records were changed.")
+          if failures:
+              sys.exit(1)
           PY
