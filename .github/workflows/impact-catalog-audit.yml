@@ -1,0 +1,98 @@
+name: Audit Impact Catalogs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/impact-catalog-audit.yml"
+permissions:
+  contents: read
+jobs:
+  catalog-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: List accessible Impact catalogs (read-only)
+        env:
+          IMPACT_ACCOUNT_SID: ${{ secrets.IMPACT_ACCOUNT_SID }}
+          IMPACT_AUTH_TOKEN: ${{ secrets.IMPACT_AUTH_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, sys, json, base64
+          from urllib.request import Request, build_opener, HTTPRedirectHandler
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import quote, urljoin, urlsplit
+          sid = os.environ.get("IMPACT_ACCOUNT_SID", "").strip()
+          token = os.environ.get("IMPACT_AUTH_TOKEN", "").strip()
+          if not sid or not token:
+              print("Missing one or both existing Impact Actions secrets.")
+              sys.exit(1)
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener = build_opener(NoRedirect())
+          authorization = base64.b64encode((sid + ":" + token).encode()).decode()
+          base = "https://api.impact.com"
+          listing_path = "/Mediapartners/" + quote(sid, safe="") + "/Catalogs"
+          url = base + listing_path
+          found = {}
+          seen_urls = set()
+          for page in range(1, 101):
+              if url in seen_urls:
+                  print("Stopped: repeated pagination link.")
+                  sys.exit(1)
+              seen_urls.add(url)
+              try:
+                  req = Request(url, headers={"Accept":"application/json","Authorization":"Basic " + authorization})
+                  with opener.open(req, timeout=45) as response:
+                      print("Catalog page", page, "HTTP status:", response.status)
+                      payload = json.load(response)
+              except HTTPError as exc:
+                  print("Impact HTTP status:", exc.code)
+                  if exc.code == 401:
+                      print("Verify the API access token Account SID and Auth Token are a matching pair.")
+                  elif exc.code == 403:
+                      print("Verify the token has permission to list partner catalogs.")
+                  elif exc.code == 404:
+                      print("Verify the API Account SID (not the numeric partner ID) and catalog access.")
+                  elif exc.code == 429:
+                      print("Rate limited; rerun the audit later.")
+                  else:
+                      print("Impact returned a non-success response. No data was modified.")
+                  sys.exit(1)
+              except (URLError, TimeoutError, ValueError):
+                  print("Network or response-format error. No data was modified.")
+                  sys.exit(1)
+              rows = payload.get("Catalogs") if isinstance(payload, dict) else None
+              if not isinstance(rows, list):
+                  print("Unexpected response format. Expected a Catalogs array. No raw response was logged.")
+                  sys.exit(1)
+              for row in rows:
+                  if isinstance(row, dict):
+                      key = str(row.get("Id", ""))
+                      if key:
+                          found[key] = row
+              next_uri = payload.get("@nextpageuri") or payload.get("NextPageUri") or payload.get("nextPageUri")
+              if not next_uri:
+                  break
+              target = urljoin(base, str(next_uri))
+              parts = urlsplit(target)
+              if parts.scheme != "https" or parts.hostname != "api.impact.com" or parts.path != listing_path or parts.username or parts.password or parts.port not in (None, 443):
+                  print("Stopped: unexpected next-page URL.")
+                  sys.exit(1)
+              url = target
+          else:
+              print("Stopped at pagination safety limit. Audit incomplete.")
+              sys.exit(1)
+          def clean(value):
+              text = " ".join(str(value or "-").split())
+              return text.replace(sid, "[redacted]").replace(token, "[redacted]")[:160]
+          def sortkey(row):
+              return (str(row.get("CampaignName") or row.get("AdvertiserName") or "").lower(), str(row.get("Id") or ""))
+          print()
+          print("=== ACCESSIBLE IMPACT CATALOGS ===")
+          for row in sorted(found.values(), key=sortkey):
+              print("Catalog", clean(row.get("Id")), "| Brand", clean(row.get("CampaignName") or row.get("AdvertiserName")), "| Currency", clean(row.get("Currency")), "| Items", clean(row.get("NumberOfItems")), "| Name", clean(row.get("Name")))
+          print("Total distinct catalogs:", len(found))
+          print("Read-only audit completed. No products, database records, or existing workflows were changed.")
+          PY
