@@ -58,13 +58,13 @@ def db_headers(key):
     return headers
 
 def database_snapshot(url,key):
-    """Full snapshot, including fields we will not modify, for encrypted backup."""
+    """Scoped snapshot of the six daily retailers, preserving affected rows for backup."""
     headers = {**db_headers(key),"Prefer":"count=exact"}
     rows = []
     seen = set()
     expected = None
     while len(rows) < 100000:
-        params = {"select":"*","order":"network.asc,external_id.asc","limit":"500","offset":str(len(rows))}
+        params = {"select":"*","shop_daily_scope":"in.(chefman,dowan,innova,martinic,protoarc,sidi)","order":"network.asc,external_id.asc","limit":"500","offset":str(len(rows))}
         result, response_headers = get(url.rstrip("/")+"/rest/v1/products?"+urlencode(params),headers,"Supabase snapshot")
         if not isinstance(result,list):
             raise RuntimeError("Unexpected database response")
@@ -89,7 +89,7 @@ def database_snapshot(url,key):
             return sorted(rows,key=primary)
         if not result or len(rows) > expected:
             raise RuntimeError("Incomplete database snapshot")
-    raise RuntimeError("Database safety limit reached")
+    raise RuntimeError("Scoped daily-feed safety limit reached")
 
 def canonical_json(value):
     return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode("utf-8")
@@ -163,7 +163,7 @@ def normalized(row, feed, old=None):
         "image_url":image or None,"product_url":url,"affiliate_url":url,
         "price":cost,"currency":"USD","availability":"InStock" if availability=="in-stock" else "OutOfStock",
         "rating":old.get("rating"),"review_count":old.get("review_count"),
-        "sku":cid,"upc":text("Gtin") or old.get("upc"),"is_active":availability=="in-stock",
+        "sku":cid,"upc":text("Gtin") or old.get("upc"),"is_active":availability=="in-stock" and old.get("shop_blocked") is not True,
     },None
 
 def deactivate_duplicate(old):
@@ -266,8 +266,8 @@ def plan_feed(feed, rows, db, all_primary):
             counts["active rows absent from feed (held)"]+=1
     return writes,counts
 
-def write_batch(url,key,rows):
-    headers={**db_headers(key),"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}
+def write_batch(url,key,rows,insert_only=False):
+    headers={**db_headers(key),"Content-Type":"application/json","Prefer":("resolution=ignore-duplicates,return=minimal" if insert_only else "resolution=merge-duplicates,return=minimal")}
     endpoint=url.rstrip("/")+"/rest/v1/products?"+urlencode({"on_conflict":"network,external_id"})
     data=canonical_json(rows)
     for attempt in range(3):
@@ -288,6 +288,51 @@ def write_batch(url,key,rows):
                 continue
             raise RuntimeError("Database upsert request failed; check backup and run log") from None
 
+def count_inventory(url,key,visible=False):
+    params={"select":"external_id","limit":"1"}
+    if visible:
+        params.update({"is_active":"eq.true","shop_blocked":"eq.false"})
+    _,headers=get(url.rstrip("/")+"/rest/v1/products?"+urlencode(params),{**db_headers(key),"Prefer":"count=exact"},"Database count")
+    cr=next((v for k,v in headers.items() if k.lower()=="content-range"),"")
+    try:
+        return int(cr.rsplit("/",1)[1])
+    except (ValueError,IndexError):
+        raise RuntimeError("Database count unavailable") from None
+
+def refresh_catalog_facets(url,key):
+    """Update cached public counts after the verified daily import."""
+    endpoint=url.rstrip("/")+"/rest/v1/rpc/zoe_refresh_shop_facets"
+    headers={**db_headers(key),"Content-Type":"application/json"}
+    for attempt in range(3):
+        try:
+            with OPENER.open(Request(endpoint,data=b"{}",headers=headers,method="POST"),timeout=75) as response:
+                n=json.load(response)
+                if not isinstance(n,int) or n<0:
+                    raise RuntimeError("Unexpected cached count response")
+                print("Cached visible database records:",n,flush=True)
+                return
+        except (HTTPError,URLError,TimeoutError,ValueError):
+            if attempt<2:
+                time.sleep(4*(attempt+1))
+                continue
+            raise RuntimeError("Products were verified, but catalog count cache refresh failed; rerun safely.") from None
+
+def verify_new_keys_free(url,key,products,existing):
+    """Check proposed inserts across every merchant, not just the scoped backup."""
+    grouped=collections.defaultdict(list)
+    for row in products:
+        net,external=primary(row)
+        if (net,external) not in existing:
+            grouped[net].append(external)
+    for net,ids_ in grouped.items():
+        for start in range(0,len(ids_),40):
+            # PostgREST IN quoted strings, escaping literal quotes and backslashes.
+            quoted=[json.dumps(v,ensure_ascii=False) for v in ids_[start:start+40]]
+            params={"select":"network,external_id","network":"eq."+net,"external_id":"in.("+",".join(quoted)+")","limit":"40"}
+            rows,_=get(url.rstrip("/")+"/rest/v1/products?"+urlencode(params),db_headers(key),"Cross-catalog key collision check")
+            if not isinstance(rows,list) or rows:
+                raise RuntimeError("Proposed new key already exists outside daily snapshot; no writes")
+
 def folder():
     root=Path(os.environ["RUNNER_TEMP"])/"zoe-impact-sync"
     root.mkdir(mode=0o700,exist_ok=True)
@@ -299,7 +344,11 @@ def prepare(values, root):
     if mode not in ("preview","sync"):
         raise RuntimeError("Invalid sync mode")
     db=database_snapshot(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"])
-    print("Database snapshot:",len(db),"rows.",flush=True)
+    print("Scoped daily database snapshot:",len(db),"rows.",flush=True)
+    try:
+        print("Total database rows:",count_inventory(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"]),flush=True)
+    except RuntimeError:
+        print("Overall exact database count unavailable; scoped snapshot succeeded.")
     all_primary={primary(r):r for r in db}
     writes={}
     total=collections.Counter()
@@ -322,13 +371,14 @@ def prepare(values, root):
     print("Rows planned for insert/update:",len(writes),flush=True)
     if total["source rows"]<5000 or len(writes)>22000:
         raise RuntimeError("Unexpected total; stopped before writing")
+    verify_new_keys_free(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"],list(writes.values()),all_primary)
     if mode=="preview":
         print("PREVIEW ONLY: no changes were made.")
         return
-    plan={"version":1,"snapshot_hash":snapshot_hash(db),"products":list(writes.values())}
-    # Encrypt full pre-import rows and list of affected keys. Artifact contains
+    plan={"version":2,"scope":"six-daily-merchants","snapshot_hash":snapshot_hash(db),"products":list(writes.values())}
+    # Encrypt scoped pre-import rows and list of affected keys. Artifact contains
     # no readable product data and no credentials. Keep original secret for restore.
-    backup={"format":"zoe-impact-backup-v1","products":db,
+    backup={"format":"zoe-impact-backup-v1","scope":"six-daily-merchants","products":db,
             "affected_keys":[list(k) for k in writes],"snapshot_sha256":plan["snapshot_hash"]}
     compressed=gzip.compress(canonical_json(backup),compresslevel=6)
     encryption=cipher(values["SUPABASE_SECRET_KEY"])
@@ -344,6 +394,8 @@ def apply(values,root):
         raise RuntimeError("Write mode not authorized by workflow")
     plan=json.loads((root/"plan.json").read_bytes())
     backup=json.loads(gzip.decompress(cipher(values["SUPABASE_SECRET_KEY"]).decrypt((root/"products-before.enc").read_bytes())))
+    if plan.get("scope")!="six-daily-merchants" or backup.get("scope")!="six-daily-merchants":
+        raise RuntimeError("Wrong backup scope")
     if backup["snapshot_sha256"]!=plan["snapshot_hash"] or snapshot_hash(backup["products"])!=plan["snapshot_hash"]:
         raise RuntimeError("Backup/plan verification failed")
     products=plan["products"]
@@ -352,10 +404,15 @@ def apply(values,root):
     current=database_snapshot(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"])
     if snapshot_hash(current)!=plan["snapshot_hash"]:
         raise RuntimeError("Database changed since backup; rerun safely")
-    print("Backup and current database verified. Applying approved plan.",flush=True)
+    existing={primary(r) for r in current}
+    verify_new_keys_free(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"],products,existing)
+    print("Scoped backup and current database verified. Applying approved plan.",flush=True)
     for start in range(0,len(products),BATCH):
         batch=products[start:start+BATCH]
-        write_batch(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"],batch)
+        updates=[p for p in batch if primary(p) in existing]
+        inserts=[p for p in batch if primary(p) not in existing]
+        if updates: write_batch(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"],updates)
+        if inserts: write_batch(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"],inserts,insert_only=True)
         count=min(start+BATCH,len(products))
         if count%1000==0 or count==len(products):
             print(f"  Applied {count:,}/{len(products):,} records.",flush=True)
@@ -366,10 +423,14 @@ def apply(values,root):
         raise RuntimeError(f"Post-import verification found {failed} mismatches; encrypted backup retained")
     print("=== IMPACT SYNC COMPLETE ===")
     print("Inserted/updated/hidden rows verified:",len(products))
-    print("Database records:", len(verified))
-    print("Active database records:", sum(r.get("is_active") is True for r in verified))
+    print("Scoped daily records:",len(verified))
+    refresh_catalog_facets(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"])
+    try:
+        print("Database records:",count_inventory(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"]))
+    except RuntimeError:
+        print("Overall exact database count unavailable; scoped verification passed.")
     for _,merchant,key in FEEDS:
-        print(merchant, "| active:",sum(r.get("is_active") is True and brand_key(r)==key for r in verified))
+        print(merchant, "| active:",sum(r.get("is_active") is True and r.get("shop_blocked") is not True and brand_key(r)==key for r in verified))
     print("No database rows deleted. Unresolved or absent items were held.")
 
 def main():

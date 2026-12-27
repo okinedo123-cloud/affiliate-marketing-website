@@ -6,8 +6,8 @@ on:
         description: "Sync products, or check without writing"
         required: true
         type: choice
-        default: sync
-        options: [sync, preview]
+        default: preview
+        options: [preview, sync]
   schedule:
     - cron: "15 8 * * *"
 permissions:
@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Install backup encryption dependency
         run: python3 -m pip install "cryptography>=43,<51"
-      - name: Fetch and validate all six USD feeds; prepare encrypted backup
+      - name: Fetch and validate all six USD feeds; prepare scoped encrypted backup
         env:
           IMPACT_ACCOUNT_SID: ${{ secrets.IMPACT_ACCOUNT_SID }}
           IMPACT_AUTH_TOKEN: ${{ secrets.IMPACT_AUTH_TOKEN }}

@@ -3,7 +3,7 @@
 // Never substitute a service-role key or an Impact API token here.
 const SUPABASE_URL = "https://mjetwdjwucymmmrgzwcr.supabase.co";
 const SUPABASE_KEY = "sb_publishable_agC9QXDTsSnQ2wooArot0Q_meElOOkY";
-const BATCH = 1000, PER_PAGE = 24;
+const PER_PAGE = 24;
 const TITLES = {all:"Discover products",kitchen:"Kitchen & Dining",sports:"Sports, Cycling & Outdoors",auto:"Automotive",home:"Home & Garden",electronics:"Electronics & Technology",fashion:"Fashion & Accessories",beauty:"Beauty & Personal Care",health:"Health & Wellness",tools:"Tools & Home Improvement",travel:"Travel",software:"Business & Software",pet:"Pet Supplies",office:"Office & School Supplies",baby:"Baby, Kids & Toys",hobbies:"Arts, Music & Hobbies",food:"Food & Beverages",other:"Other Products"};
 const HELIUM = "https://i.helium10.com/VOK9x3";
 // Direct booking and rewards offers, separate from the product database.
@@ -47,9 +47,11 @@ const PARTNER_OFFERS = [
 ];
 const $ = id => document.getElementById(id);
 const search = $("searchInput"), category = $("categoryFilter"), brand = $("brandFilter"), price = $("priceFilter"), sort = $("sortFilter"), subcategory = $("subcategoryFilter");
-let products = [], filtered = [], page = 1, status = "loading", loadGeneration = 0;
+let filtered = [], page = 1, status = "loading";
 const norm = v => String(v ?? "").normalize("NFKC").toLowerCase().replace(/[®™©]/g,"").replace(/\s+/g," ").trim();
 function brandKey(p) {
+  if(p.shop_retailer)return p.shop_retailer;
+  if (/mfi medical/.test(norm(p.merchant))) return "mfi-medical";
   if (/g[- ]?plus/.test(norm(p.merchant))) return "gplus-auto";
   if (/weilianda/.test(norm(p.merchant))) return "weilianda-home";
   if (/simply\s*wholesale/.test(norm(p.merchant))) return "simply-wholesale-au";
@@ -80,6 +82,7 @@ function brandKey(p) {
 }
 function brandName(p) {
   const b = brandKey(p);
+  if(b==="mfi-medical")return p.brand&&norm(p.brand)!=="mfi medical"?String(p.brand)+" · MFI Medical":"MFI Medical";
   if(b==="gplus-auto")return "G-PLUS Auto";
   if(b==="weilianda-home")return "Weilianda Home";
   if(b==="sidi")return "Sidi"; if(b==="innova")return "Innova";
@@ -117,27 +120,6 @@ function safeURL(value, image=false) {
 function amount(p){if(p.price===null||p.price===undefined||p.price==="")return null;const n=Number(p.price);return Number.isFinite(n)&&n>=0?n:null;}
 function currency(p){return String(p.currency||"USD").toUpperCase();}
 function formatPrice(p){const n=amount(p);if(n===null)return "See retailer";try{return new Intl.NumberFormat("en-US",{style:"currency",currency:currency(p)}).format(n);}catch{return currency(p)+" "+n.toFixed(2);}}
-function dedupe(rows){
-  const keys=new Map();
-  for(const p of rows){
-    if(!p.title || !safeURL(p.affiliate_url))continue;
-    const b=brandKey(p), n=amount(p), key=(b==="simply-wholesale-au"||b==="weilianda-home"||b==="gplus-auto")?[b,String(p.affiliate_url)].join("|"):b==="sidi"?"sidi|"+norm(p.title):[b,norm(p.title),currency(p),n===null?"":n.toFixed(2)].join("|");
-    const existing=keys.get(key);
-    if(!existing||(!safeURL(existing.image_url,true)&&safeURL(p.image_url,true)))keys.set(key,p);
-  }
-  return Array.from(keys.values(),p=>({...p,_brand:brandKey(p),_niche:niche(p),_search:norm([p.title,p.brand,p.merchant,p.category,p.subcategory,brandName(p),TITLES[niche(p)]].join(" "))}));
-}
-function isAccessory(p){return /\b(adapter|cable|screw|plate|insert|replacement|spare|buckle|cover|liner|key chain|toe insert|heel cup|spacer|retention|connector|extension|spare parts)\b/.test(norm(p.title));}
-function featuredOrder(list){
-  // Interleave brands so the first page isn't simply an alphabetical block of replacement parts.
-  const rank=p=> (safeURL(p.image_url,true)?3:0)+(amount(p)!==null&&amount(p)>=20?3:0)-(isAccessory(p)?8:0);
-  const groups=new Map();
-  for(const p of list){const key=p._brand;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);}
-  for(const g of groups.values())g.sort((a,b)=>rank(b)-rank(a)||String(a.title).localeCompare(String(b.title)));
-  const priority=["chefman","dowan","sidi","innova","protoarc"];
-  const buckets=[...groups].sort((a,b)=>{const ax=priority.indexOf(a[0]),bx=priority.indexOf(b[0]);return (ax<0?99:ax)-(bx<0?99:bx)||a[0].localeCompare(b[0]);}).map(x=>x[1]);
-  const result=[];let active=buckets;for(let i=0;active.length;i++){const next=[];for(const g of active){result.push(g[i]);if(i+1<g.length)next.push(g);}active=next;}return result;
-}
 function make(tag,cls,content){const e=document.createElement(tag);if(cls)e.className=cls;if(content!==undefined)e.textContent=content;return e;}
 function link(label,url,cls){const a=make("a",cls,label);a.href=url;a.target="_blank";a.rel="sponsored nofollow noopener noreferrer";return a;}
 function createCard(p){
@@ -168,147 +150,209 @@ function partnerCard(offer){
 }
 function matchingPartnerOffers(){
   const words=norm(search.value).replace(/helium10/g,"helium 10").split(" ").filter(Boolean);
+  if(sort.value==="priceAsc"||sort.value==="priceDesc")return [];
   if((category.value==="all"&&words.length===0&&brand.value==="all")||price.value!=="all"||subcategory.value!=="all")return [];
   const matches=PARTNER_OFFERS.filter(o=>(category.value==="all"||o.departments.includes(category.value))&&(brand.value==="all"||brand.value===o.id)&&words.every(w=>norm([o.brand,o.title,o.label,o.description,o.keywords,...o.departments.map(d=>TITLES[d])].join(" ")).includes(w)));
   return sort.value==="name"?matches.sort((a,b)=>a.title.localeCompare(b.title)):matches;
 }
-function priceMatch(p){
-  if(price.value==="all")return true;if(currency(p)!=="USD")return false;
-  const n=amount(p);if(n===null)return false;
-  return {under25:n<25,"25to50":n>=25&&n<50,"50to100":n>=50&&n<100,"100to250":n>=100&&n<250,"250plus":n>=250}[price.value]??true;
+// Query only the displayed page. Facets are small server-side aggregates.
+const HEADERS={apikey:SUPABASE_KEY,Accept:"application/json"};
+const FIELDS="title,brand,merchant,category,subcategory,image_url,price,currency,affiliate_url,availability,shop_retailer,shop_department,network,external_id";
+let hasNext=false, facetsToken=0, requestToken=0, requestController=null, searchTimer=null;
+let allFacets=null, activeFacets=null, selectedFacets=null, activeDepartment="", selectedRetailer="";
+let lastPageOffers=0,lastPageStart=0,lastPageVisibleOffers=0;
+const facetCache=new Map();
+function productsURL(params){return SUPABASE_URL+"/rest/v1/products?"+new URLSearchParams(params);}
+function parameters(offset,limit){
+  const q=new URLSearchParams({select:FIELDS,is_active:"eq.true",shop_blocked:"eq.false",offset:String(offset),limit:String(limit)});
+  if(category.value!=="all")q.set("shop_department","eq."+category.value);
+  if(brand.value!=="all")q.set("shop_retailer","eq."+brand.value);
+  if(subcategory.value!=="all")q.set("subcategory","eq."+subcategory.value);
+  const terms=search.value.trim().slice(0,180);
+  if(terms)q.set("shop_search","wfts(simple)."+terms);
+  const usd=price.value!=="all"||sort.value==="priceAsc"||sort.value==="priceDesc";
+  if(usd)q.set("currency","eq.USD");
+  const ranges={under25:["lt.25"],"25to50":["gte.25","lt.50"],"50to100":["gte.50","lt.100"],"100to250":["gte.100","lt.250"],"250plus":["gte.250"]};
+  for(const v of ranges[price.value]||[])q.append("price",v);
+  const ordering=sort.value==="priceAsc"?"price.asc.nullslast,":sort.value==="priceDesc"?"price.desc.nullslast,":"";
+  q.set("order",ordering+"title.asc,network.asc,external_id.asc");
+  return q;
 }
-function applyFilters(reset=true){
+async function loadPage(reset=true){
   if(reset)page=1;
+  const token=++requestToken;
+  if(requestController)requestController.abort();
+  requestController=new AbortController();
+  const signal=requestController.signal;
   document.querySelectorAll("[data-niche]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.niche===category.value)));
-  $("currentNicheTitle").textContent=TITLES[category.value]||"Discover products";
-  if(status!=="ready"){
-    if(matchingPartnerOffers().length){filtered=[];render();}
-    else renderCatalogStatus();
-    return;
-  }
-  const words=norm(search.value).split(" ").filter(Boolean);
-  filtered=products.filter(p=>(category.value==="all"||p._niche===category.value)&&(brand.value==="all"||p._brand===brand.value)&&(subcategory.value==="all"||norm(p.subcategory)===subcategory.value)&&priceMatch(p)&&words.every(w=>p._search.includes(w)));
-  if(sort.value==="featured")filtered=featuredOrder(filtered);
-  else if(sort.value==="name")filtered.sort((a,b)=>String(a.title).localeCompare(String(b.title)));
-  else {
-    const dir=sort.value==="priceAsc"?1:-1;
-    // Never compare unlike currencies; unknown and non-USD prices follow the USD results.
-    const value=p=>currency(p)==="USD"?amount(p):null;
-    filtered.sort((a,b)=>{const x=value(a),y=value(b);if(x===null)return y===null?0:1;if(y===null)return -1;return dir*(x-y);});
-  }
-  render();
-}
-function render(){
-  const grid=$("productGrid");grid.setAttribute("aria-busy","false");grid.replaceChildren();
-  const offers=matchingPartnerOffers(), total=filtered.length+offers.length, totalPages=Math.max(1,Math.ceil(total/PER_PAGE));
-  page=Math.min(Math.max(1,page),totalPages);
-  const counts=[];
-  if(filtered.length||!offers.length)counts.push(filtered.length.toLocaleString()+" product"+(filtered.length===1?"":"s"));
-  if(offers.length)counts.push(offers.length+(category.value==="travel"?" travel offer":" partner offer")+(offers.length===1?"":"s"));
-  $("productCount").textContent=counts.join(" + ")+" available"+(status!=="ready"?" · catalog "+(status==="error"?"unavailable":"loading"):"");
-  if(!total){
-    $("rangeInfo").textContent="No matching listings";
-    const e=make("div","empty-state");e.append(make("h3","","No matching listings yet"),make("p","","Try another department, a different search, or reset your filters."));
-    const btn=make("button","subtle","Browse all products");btn.addEventListener("click",()=>resetFilters(false));e.append(btn);grid.append(e);$("pagination").hidden=true;return;
-  }
+  $("currentNicheTitle").textContent=TITLES[category.value]||TITLES.all;
+  status="loading";
+  $("productGrid").setAttribute("aria-busy","true");
+  $("productGrid").replaceChildren(make("div","loading-message","Loading products…"));
+  $("productCount").textContent="Loading listings…";$("rangeInfo").textContent="Fetching listings";
+  $("pagination").hidden=true;
+  const offers=matchingPartnerOffers();
   const start=(page-1)*PER_PAGE;
-  const items=[...offers.map(o=>({partnerOffer:o})),...filtered];
-  grid.append(...items.slice(start,start+PER_PAGE).map(p=>p.partnerOffer?partnerCard(p.partnerOffer):createCard(p)));
-  $("rangeInfo").textContent="Showing "+(start+1)+"–"+Math.min(start+PER_PAGE,total)+" of "+total.toLocaleString();
-  $("pagination").hidden=totalPages<=1;$("pageInfo").textContent="Page "+page+" of "+totalPages;
-  $("previousButton").disabled=page<=1;$("nextButton").disabled=page>=totalPages;
+  const visibleOffers=offers.slice(start,start+PER_PAGE);
+  const offset=Math.max(0,start-offers.length), slots=PER_PAGE-visibleOffers.length;
+  try{
+    const q=parameters(offset,slots+1);
+    const response=await fetch(productsURL(q),{headers:HEADERS,signal});
+    if(!response.ok)throw new Error("Catalog response "+response.status);
+    const rows=await response.json();
+    if(!Array.isArray(rows))throw new Error("Unexpected catalog response");
+    if(token!==requestToken)return;
+    hasNext=offers.length>start+PER_PAGE||rows.length>slots;
+    if(!rows.length&&!visibleOffers.length&&page>1){page=1;return loadPage(false);}
+    filtered=rows.slice(0,slots).map(p=>({...p,_brand:p.shop_retailer||brandKey(p),_niche:p.shop_department||niche(p)}));
+    status="ready";
+    renderPage(visibleOffers,offers.length,start);
+  }catch(error){
+    if(token!==requestToken||error.name==="AbortError")return;
+    console.error("ZOE catalog:",error.message);
+    status="error";filtered=[];hasNext=offers.length>start+PER_PAGE;
+    if(visibleOffers.length){renderPage(visibleOffers,offers.length,start);return;}
+    renderCatalogStatus();
+  }
 }
-function updateBrandOptions(){
-  const map=new Map();for(const p of products){if(category.value==="all"||p._niche===category.value)map.set(p._brand,brandName(p));}
+function cachedCount(){
+  if(search.value.trim()||price.value!=="all"||sort.value==="priceAsc"||sort.value==="priceDesc")return null;
+  const dep=category.value,retailer=brand.value,sub=subcategory.value;
+  const f=activeDepartment===dep?activeFacets:null;
+  if(sub!=="all"){
+    if(activeDepartment!==dep||selectedRetailer!==retailer||!selectedFacets)return null;
+    const item=selectedFacets.subcategories.find(x=>x.key===sub);
+    return item&&Number.isFinite(Number(item.count))?Number(item.count):null;
+  }
+  if(retailer!=="all"){
+    if(!f)return null;
+    const r=f.retailers.find(x=>x.key===retailer);
+    return r?Number(r.count):PARTNER_OFFERS.some(o=>o.id===retailer)?0:null;
+  }
+  const source=allFacets||f;
+  if(!source)return null;
+  if(dep==="all")return Number.isFinite(Number(source.total))?Number(source.total):null;
+  return Number(source.departments.find(x=>x.key===dep)?.count||0);
+}
+function renderLabels(){
+  if(status!=="ready"&&status!=="error")return;
+  const count=status==="ready"?cachedCount():null;
+  const counts=[];
+  if(count!==null)counts.push(count.toLocaleString()+" catalog product"+(count===1?"":"s"));
+  else if(status==="ready")counts.push(filtered.length+" product"+(filtered.length===1?"":"s")+" on this page");
+  if(lastPageOffers)counts.push(lastPageOffers+" partner offer"+(lastPageOffers===1?"":"s"));
+  $("productCount").textContent=counts.join(" + ")+(status==="error"?" · catalog unavailable":"");
+  const listed=lastPageVisibleOffers+filtered.length;
+  $("rangeInfo").textContent=listed?"Showing "+(lastPageStart+1)+"–"+(lastPageStart+listed):"No matching listings";
+}
+function renderPage(visibleOffers,offerCount,start){
+  const grid=$("productGrid");grid.setAttribute("aria-busy","false");grid.replaceChildren();
+  lastPageOffers=offerCount;lastPageStart=start;lastPageVisibleOffers=visibleOffers.length;
+  renderLabels();
+  if(!visibleOffers.length&&!filtered.length){
+    const empty=make("div","empty-state");empty.append(make("h3","","No matching listings yet"),make("p","","Try another department, search term, or reset your filters."));
+    const btn=make("button","subtle","Browse all products");btn.addEventListener("click",()=>resetFilters());empty.append(btn);grid.append(empty);$("pagination").hidden=true;return;
+  }
+  grid.append(...visibleOffers.map(partnerCard));
+  for(const p of filtered){
+    if(!p.title||!safeURL(p.affiliate_url))continue;
+    grid.append(createCard(p));
+  }
+  $("pagination").hidden=page<=1&&!hasNext;$("pageInfo").textContent="Page "+page;
+  $("previousButton").disabled=page<=1;$("nextButton").disabled=!hasNext;
+}
+async function getFacets(department,retailer){
+  const k=JSON.stringify([department,retailer]), existing=facetCache.get(k);
+  if(existing&&Date.now()-existing.time<120000)return existing.value;
+  const response=await fetch(SUPABASE_URL+"/rest/v1/rpc/zoe_shop_facets",{method:"POST",headers:{...HEADERS,"Content-Type":"application/json"},body:JSON.stringify({p_department:department,p_retailer:retailer})});
+  if(!response.ok)throw new Error("Facet response "+response.status);
+  const value=await response.json();
+  if(!value||!Array.isArray(value.departments)||!Array.isArray(value.retailers)||!Array.isArray(value.subcategories))throw new Error("Unexpected catalog facets");
+  facetCache.set(k,{time:Date.now(),value});
+  if(facetCache.size>50)facetCache.delete(facetCache.keys().next().value);
+  return value;
+}
+function optionLabel(r){
+  const p=PARTNER_OFFERS.find(o=>o.id===r.key);
+  return p?p.brand:r.key==="mfi-medical"?"MFI Medical":String(r.label||r.key);
+}
+function brandOptions(facets,retain=true){
+  const selected=retain?brand.value:"all",map=new Map();
+  for(const r of facets?.retailers||[])map.set(r.key,optionLabel(r));
   for(const o of PARTNER_OFFERS){if(category.value==="all"||o.departments.includes(category.value))map.set(o.id,o.brand);}
-  const selected=brand.value;
-  brand.replaceChildren(new Option("All brands","all"),...[...map].sort((a,b)=>a[1].localeCompare(b[1])).map(([key,name])=>new Option(name,key)));
+  brand.replaceChildren(new Option("All brands","all"),...[...map].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>new Option(n,k)));
   brand.value=map.has(selected)?selected:"all";
 }
-function updateSubcategoryOptions(reset=false){
-  const selected=reset?"all":subcategory.value,map=new Map();
-  if(category.value!=="all"){
-    for(const p of products){
-      if(p._niche!==category.value||(brand.value!=="all"&&brand.value!==p._brand))continue;
-      const label=String(p.subcategory||"").trim(), key=norm(label);
-      if(key&&key!=="uncategorized"&&key!=="all")map.set(key,label);
-    }
-  }
-  subcategory.replaceChildren(new Option("All subcategories","all"),...[...map].sort((a,b)=>a[1].localeCompare(b[1])).map(([key,label])=>new Option(label,key)));
-  subcategory.value=map.has(selected)?selected:"all";
-  subcategory.disabled=!map.size;
+function subcategoryOptions(facets,retain=true){
+  const selected=retain?subcategory.value:"all",values=(facets?.subcategories||[]).filter(s=>s.key&&norm(s.key)!=="uncategorized");
+  subcategory.replaceChildren(new Option("All subcategories","all"),...values.map(s=>new Option(s.label,s.key)));
+  subcategory.value=values.some(s=>s.key===selected)?selected:"all";
+  subcategory.disabled=!values.length;
 }
-function resetFilters(scroll=false){search.value="";category.value="all";price.value="all";sort.value="featured";updateBrandOptions();brand.value="all";updateSubcategoryOptions(true);applyFilters();if(scroll)scrollProducts();}
-function scrollProducts(){ $("products").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}); }
-function selectNiche(n){if(!TITLES[n])return;category.value=n;search.value="";price.value="all";brand.value="all";updateBrandOptions();updateSubcategoryOptions(true);applyFilters();scrollProducts();}
-function updateDepartments(){
-  const buckets=new Map();for(const p of featuredOrder(products)){if(!buckets.has(p._niche))buckets.set(p._niche,[]);buckets.get(p._niche).push(p);}
-  for(const node of document.querySelectorAll("[data-dept-count]")){
-    const key=node.dataset.deptCount,n=buckets.get(key)?.length||0;
-    const offerCount=PARTNER_OFFERS.filter(o=>o.departments.includes(key)).length;
-    const parts=[];
-    if(n)parts.push(n.toLocaleString()+" product"+(n===1?"":"s"));
-    if(offerCount)parts.push(offerCount+(key==="travel"?" travel offer":" partner offer")+(offerCount===1?"":"s"));
-    node.textContent=parts.join(" + ")||(status==="ready"?"No listings yet":"Catalog unavailable");
-  }
-  for(const img of document.querySelectorAll("[data-dept-image]")){
-    const items=buckets.get(img.dataset.deptImage)||[], item=items.find(p=>!isAccessory(p)&&safeURL(p.image_url,true))||items.find(p=>safeURL(p.image_url,true));
-    img.addEventListener("error",()=>{img.removeAttribute("src");},{once:true});
-    if(item)img.src=safeURL(item.image_url,true);
-  }
-  const counts=new Map();for(const p of products){const v=counts.get(p._brand)||{name:brandName(p),count:0,partner:false};v.count++;counts.set(p._brand,v);}
-  for(const o of PARTNER_OFFERS){const v=counts.get(o.id)||{name:o.brand,count:0};v.name=o.brand;v.partner=true;counts.set(o.id,v);}
-  const tiles=$("brandTiles");tiles.replaceChildren();
-  for(const [key,{name,count,partner}] of [...counts].sort((a,b)=>b[1].count-a[1].count||a[1].name.localeCompare(b[1].name))){
-    const button=make("button","brand-tile",name),parts=[];
-    if(count)parts.push(count.toLocaleString()+" products");
-    if(partner)parts.push("Partner offer");
-    button.append(make("small","",parts.join(" + ")));
-    button.addEventListener("click",()=>{resetFilters();brand.value=key;applyFilters();scrollProducts();});
-    tiles.append(button);
-  }
+async function refreshFacets(resetBrand=false){
+  const token=++facetsToken, department=category.value;
+  if(resetBrand){brand.value="all";subcategoryOptions(null,false);}
+  try{
+    const f=await getFacets(department,"all");
+    if(token!==facetsToken||department!==category.value)return;
+    activeFacets=f;activeDepartment=department;brandOptions(f,true);
+    const retailer=brand.value;
+    const selected=retailer==="all"?f:await getFacets(department,retailer);
+    if(token!==facetsToken||department!==category.value||retailer!==brand.value)return;
+    selectedFacets=selected;selectedRetailer=retailer;subcategoryOptions(selected,true);renderLabels();
+  }catch(e){if(token===facetsToken)console.error("ZOE facets:",e.message);}
+}
+async function initializeDepartments(){
+  try{
+    const f=await getFacets("all","all");allFacets=f;renderLabels();
+    const counts=new Map(f.departments.map(d=>[d.key,Number(d.count)]));
+    for(const node of document.querySelectorAll("[data-dept-count]")){
+      const key=node.dataset.deptCount,n=counts.get(key)||0;
+      const offerCount=PARTNER_OFFERS.filter(o=>o.departments.includes(key)).length;
+      const parts=[];
+      if(n)parts.push(n.toLocaleString()+" product"+(n===1?"":"s"));
+      if(offerCount)parts.push(offerCount+" partner offer"+(offerCount===1?"":"s"));
+      node.textContent=parts.join(" + ")||"No listings yet";
+    }
+    const retailers=new Map(f.retailers.map(r=>[r.key,{name:optionLabel(r),count:Number(r.count),partner:false}]));
+    for(const o of PARTNER_OFFERS){const r=retailers.get(o.id)||{name:o.brand,count:0};r.partner=true;retailers.set(o.id,r);}
+    const tiles=$("brandTiles");tiles.replaceChildren();
+    for(const [key,r] of [...retailers].sort((a,b)=>b[1].count-a[1].count||a[1].name.localeCompare(b[1].name))){
+      const btn=make("button","brand-tile",r.name),parts=[];
+      if(r.count)parts.push(r.count.toLocaleString()+" products");
+      if(r.partner)parts.push("Partner offer");
+      btn.append(make("small","",parts.join(" + ")));
+      btn.addEventListener("click",()=>{search.value="";category.value="all";price.value="all";sort.value="name";brandOptions(allFacets,false);brand.value=key;subcategoryOptions(null,false);refreshFacets();loadPage();scrollProducts();});
+      tiles.append(btn);
+    }
+    // Only the four featured department tiles request one image each.
+    for(const img of document.querySelectorAll("[data-dept-image]")){
+      const key=img.dataset.deptImage;
+      if(!counts.get(key))continue;
+      const q={select:"image_url",is_active:"eq.true",shop_blocked:"eq.false",shop_department:"eq."+key,image_url:"not.is.null",order:"title.asc,network.asc,external_id.asc",limit:"1"};
+      fetch(productsURL(q),{headers:HEADERS}).then(r=>r.ok?r.json():[]).then(rows=>{const u=safeURL(rows[0]?.image_url,true);if(u){img.addEventListener("error",()=>img.removeAttribute("src"),{once:true});img.src=u;}}).catch(()=>{});
+    }
+  }catch(e){console.error("ZOE department counts:",e.message);}
 }
 function renderCatalogStatus(){
-  $("pagination").hidden=true;
-  if(status==="loading"){
-    $("productGrid").setAttribute("aria-busy","true");$("productGrid").replaceChildren(make("div","loading-message","Loading our product catalog…"));$("productCount").textContent="Loading products…";$("rangeInfo").textContent="Fetching listings";return;
-  }
-  $("productCount").textContent="Catalog temporarily unavailable";$("rangeInfo").textContent="Please try again";$("productGrid").setAttribute("aria-busy","false");
-  const e=make("div","empty-state");e.append(make("h3","","We couldn’t load the catalog"),make("p","","Check your internet connection and retry. Direct partner offers are still available. Select a department or brand to browse them."));
-  const retry=make("button","primary","Retry loading products");retry.addEventListener("click",loadProducts);e.append(retry);$("productGrid").replaceChildren(e);
+  $("pagination").hidden=true;$("productCount").textContent="Catalog temporarily unavailable";$("rangeInfo").textContent="Please try again";$("productGrid").setAttribute("aria-busy","false");
+  const e=make("div","empty-state");e.append(make("h3","","We couldn’t load the catalog"),make("p","","Direct partner offers are still available. Select a department or retry."));
+  const retry=make("button","primary","Retry loading products");retry.addEventListener("click",()=>{refreshFacets();initializeDepartments();loadPage();});e.append(retry);$("productGrid").replaceChildren(e);
 }
-async function loadProducts(){
-  const token=++loadGeneration;status="loading";$("productGrid").setAttribute("aria-busy","true");$("productGrid").replaceChildren(make("div","loading-message","Loading our product catalog…"));$("productCount").textContent="Loading products…";$("pagination").hidden=true;
-  try{
-    const rows=[];let offset=0;
-    while(true){
-      const endpoint=SUPABASE_URL+"/rest/v1/products?select=title,brand,merchant,category,subcategory,image_url,price,currency,affiliate_url,availability&is_active=eq.true&order=title.asc";
-      const response=await fetch(endpoint,{headers:{apikey:SUPABASE_KEY,Range:offset+"-"+(offset+BATCH-1),"Range-Unit":"items"}});
-      if(!response.ok)throw Error("Catalog response "+response.status);
-      const batch=await response.json();if(!Array.isArray(batch))throw Error("Unexpected catalog response");
-      rows.push(...batch);if(batch.length<BATCH)break;offset+=batch.length;
-      if(offset>=1000000)throw Error("Catalog safety limit");
-    }
-    if(token!==loadGeneration)return;
-    products=dedupe(rows);status="ready";updateBrandOptions();updateSubcategoryOptions();updateDepartments();applyFilters();
-  }catch(err){
-    if(token!==loadGeneration)return;
-    console.error("ZOE catalog:",err.message);
-    status="error";updateBrandOptions();updateSubcategoryOptions();updateDepartments();applyFilters();
-  }
+function resetFilters(scroll=false){
+  clearTimeout(searchTimer);search.value="";category.value="all";price.value="all";sort.value="name";brandOptions(allFacets,false);subcategoryOptions(null,false);refreshFacets(true);loadPage();if(scroll)scrollProducts();
 }
+function scrollProducts(){$("products").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}
+function selectNiche(n){if(!TITLES[n])return;clearTimeout(searchTimer);category.value=n;search.value="";price.value="all";brandOptions(null,false);subcategoryOptions(null,false);refreshFacets(true);loadPage();scrollProducts();}
 document.querySelectorAll("[data-niche]").forEach(b=>b.addEventListener("click",()=>selectNiche(b.dataset.niche)));
 $("toggleDepartments").addEventListener("click",()=>{const expanded=$("toggleDepartments").getAttribute("aria-expanded")!=="true";$("toggleDepartments").setAttribute("aria-expanded",String(expanded));$("toggleDepartments").innerHTML=expanded?'Fewer departments <span aria-hidden="true">−</span>':'All departments <span aria-hidden="true">+</span>';$("moreDepartments").hidden=!expanded;});
-$("searchForm").addEventListener("submit",e=>{e.preventDefault();category.value="all";brand.value="all";price.value="all";updateBrandOptions();updateSubcategoryOptions(true);applyFilters();scrollProducts();});
-search.addEventListener("input",()=>applyFilters());
-category.addEventListener("change",()=>{brand.value="all";updateBrandOptions();updateSubcategoryOptions(true);applyFilters();});
-brand.addEventListener("change",()=>{updateSubcategoryOptions(true);applyFilters();});
-[subcategory,price,sort].forEach(e=>e.addEventListener("change",()=>applyFilters()));
+$("searchForm").addEventListener("submit",e=>{e.preventDefault();clearTimeout(searchTimer);category.value="all";price.value="all";brandOptions(allFacets,false);subcategoryOptions(null,false);refreshFacets(true);loadPage();scrollProducts();});
+search.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadPage(),300);});
+category.addEventListener("change",()=>{brandOptions(null,false);subcategoryOptions(null,false);refreshFacets(true);loadPage();});
+brand.addEventListener("change",()=>{subcategoryOptions(null,false);refreshFacets();loadPage();});
+[subcategory,price,sort].forEach(e=>e.addEventListener("change",()=>loadPage()));
 $("resetFilters").addEventListener("click",()=>resetFilters());
-$("previousButton").addEventListener("click",()=>{if(page>1){page--;render();scrollProducts();}});
-$("nextButton").addEventListener("click",()=>{page++;render();scrollProducts();});
+$("previousButton").addEventListener("click",()=>{if(page>1){page--;loadPage(false);scrollProducts();}});
+$("nextButton").addEventListener("click",()=>{if(hasNext){page++;loadPage(false);scrollProducts();}});
 $("year").textContent=new Date().getFullYear();
-updateBrandOptions();
-updateSubcategoryOptions();
-updateDepartments();
-loadProducts();
+brandOptions(null,false);subcategoryOptions(null,false);refreshFacets();initializeDepartments();loadPage();
