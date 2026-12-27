@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medical &amp; Health Supplies | ZOE Amazing Shop</title>
+<meta name="description" content="Explore home medical equipment, first aid, mobility aids, personal care and approved medical supplies from participating retail partners.">
+<meta name="theme-color" content="#123e4e">
+<link rel="canonical" href="https://zoeamazingshop.com/medical/">
+<link rel="stylesheet" href="medical.css?v=1">
+<script src="medical.js?v=1" defer></script>
+</head>
+<body>
+<a class="skip" href="#catalog">Skip to products</a>
+<div class="notice"><div class="shell"><a href="../index.html">← Back to ZOE Amazing Shop</a><a href="#disclosure">Affiliate disclosure</a></div></div>
+<header class="masthead">
+  <div class="shell masthead-inner">
+    <a class="brand" href="../index.html" aria-label="ZOE Amazing Shop home"><span class="brand-mark" aria-hidden="true">Z<span>.</span></span><span>ZOE <strong>MEDICAL &amp; HEALTH</strong></span></a>
+    <form id="topSearch" class="top-search" role="search"><label class="sr-only" for="query">Search medical and health products</label><input id="query" type="search" placeholder="Search medical and health supplies..." maxlength="180" autocomplete="off"><button type="submit">Search</button></form>
+    <a class="shop-home" href="../index.html">All departments ↗</a>
+  </div>
+  <nav class="shell nav" aria-label="Medical departments">
+    <button data-group="all" type="button">All medical supplies</button>
+    <button data-group="monitoring" type="button">Home medical</button>
+    <button data-group="firstaid" type="button">First aid</button>
+    <button data-group="mobility" type="button">Mobility</button>
+    <button data-group="personal" type="button">Personal care</button>
+    <button data-group="orthopedic" type="button">Orthopedic</button>
+    <button data-group="professional" type="button">Professional supplies</button>
+  </nav>
+</header>
+<main class="shell">
+  <section class="intro">
+    <div class="intro-content">
+      <p class="eyebrow">Medical &amp; health supplies</p>
+      <h1>Everyday health.<br><em>Better equipped.</em></h1>
+      <p class="lead">Find health essentials, home medical equipment and everyday care supplies from participating retail partners.</p>
+      <button class="primary" data-group="all" type="button">Browse medical supplies <span aria-hidden="true">→</span></button>
+    </div>
+    <div class="hero-items" id="heroItems" aria-label="Featured medical products">
+      <div class="hero-placeholder"><span>Health monitoring</span><span>Home care</span><span>Mobility</span></div>
+    </div>
+  </section>
+  <section class="shopping-info" aria-label="About this marketplace">
+    <div><span class="info-icon" aria-hidden="true">✓</span><div><strong>Browse by department</strong><small>Find the equipment and supplies you need.</small></div></div>
+    <div><span class="info-icon" aria-hidden="true">↗</span><div><strong>Shop at the retailer</strong><small>Purchases and fulfillment are handled by the merchant.</small></div></div>
+    <div><span class="info-icon" aria-hidden="true">i</span><div><strong>Independent marketplace</strong><small>We earn commissions on qualifying purchases.</small></div></div>
+  </section>
+  <section class="departments" aria-labelledby="departments-title">
+    <div class="heading-row"><h2 id="departments-title">Shop by department</h2><button class="text-link" data-group="all" type="button">View all supplies →</button></div>
+    <div class="department-grid" id="departmentGrid"></div>
+    <p id="departmentStatus" class="subtle" aria-live="polite"></p>
+  </section>
+  <section id="catalog" class="catalog" aria-labelledby="catalogTitle">
+    <div class="heading-row catalog-heading">
+      <div><h2 id="catalogTitle">All medical supplies</h2><p id="catalogCount" class="subtle" aria-live="polite">Loading catalog…</p></div>
+      <button id="reset" type="button" class="text-link">Clear filters</button>
+    </div>
+    <p class="commission-note">Affiliate links: We may earn a commission when you purchase through a qualifying link, at no additional cost to you.</p>
+    <div class="filters">
+      <label>Department<select id="groupSelect"><option value="all">All medical supplies</option></select></label>
+      <label>Subcategory<select id="subSelect" disabled><option value="all">All subcategories</option></select></label>
+      <label>Price (USD)<select id="price"><option value="all">Any price</option><option value="under25">Under $25</option><option value="25to100">$25–$99.99</option><option value="100to250">$100–$249.99</option><option value="250plus">$250 and up</option></select></label>
+      <label>Sort by<select id="sort"><option value="name">Name A–Z</option><option value="priceAsc">Price: low to high</option><option value="priceDesc">Price: high to low</option></select></label>
+    </div>
+    <div class="product-grid" id="productGrid" aria-live="polite" aria-busy="true"><div class="empty">Loading medical supplies…</div></div>
+    <div class="pagination" id="pagination" hidden><button type="button" id="prev">← Previous</button><span id="pageInfo">Page 1</span><button type="button" id="next">Next →</button></div>
+    <p class="subtle results-note" id="rangeInfo"></p>
+  </section>
+  <section class="professional-note" id="professional">
+    <h2>Medical professionals &amp; care facilities</h2>
+    <p>Browse eligible facility and medical supplies from our affiliate partner. Some medical equipment is intended for professional use or requires additional eligibility review; listings under review are not displayed.</p>
+    <button type="button" class="primary" data-group="professional">Browse available facility supplies →</button>
+  </section>
+</main>
+<footer>
+  <div class="shell footer-grid">
+    <div><strong>ZOE Medical &amp; Health</strong><p>Part of ZOE Amazing Shop, an independent affiliate marketplace.</p></div>
+    <div><strong>Explore</strong><a href="../index.html">ZOE Amazing Shop</a><a href="#catalog">Medical supplies</a><a href="#professional">Professional supplies</a></div>
+    <div><strong>Information</strong><a href="../about.html">About us</a><a href="../affiliate-disclosure.html">Affiliate disclosure</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
+    <div id="disclosure"><strong>Affiliate disclosure</strong><p>We may earn a commission from qualifying purchases. We do not dispense medication or provide medical advice. Prices, availability, eligibility and fulfillment are determined by the merchant.</p></div>
+  </div>
+  <div class="shell copyright">© <span id="year">2026</span> ZOE Amazing Shop</div>
+</footer>
+</body>
+</html>
