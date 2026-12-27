@@ -50,6 +50,7 @@ const search = $("searchInput"), category = $("categoryFilter"), brand = $("bran
 let products = [], filtered = [], page = 1, status = "loading", loadGeneration = 0;
 const norm = v => String(v ?? "").normalize("NFKC").toLowerCase().replace(/[®™©]/g,"").replace(/\s+/g," ").trim();
 function brandKey(p) {
+  if (/g[- ]?plus/.test(norm(p.merchant))) return "gplus-auto";
   if (/weilianda/.test(norm(p.merchant))) return "weilianda-home";
   if (/simply\s*wholesale/.test(norm(p.merchant))) return "simply-wholesale-au";
   const t = norm(p.brand || p.merchant).replace(/\bmigration\b/g,"").trim();
@@ -79,6 +80,7 @@ function brandKey(p) {
 }
 function brandName(p) {
   const b = brandKey(p);
+  if(b==="gplus-auto")return "G-PLUS Auto";
   if(b==="weilianda-home")return "Weilianda Home";
   if(b==="sidi")return "Sidi"; if(b==="innova")return "Innova";
   if(b==="chefman")return "Chefman"; if(b==="dowan")return "Dowan";
@@ -87,7 +89,7 @@ function brandName(p) {
   return String(p.brand || p.merchant || "Other brands").replace(/\s+migration\b/ig,"").trim();
 }
 function niche(p) {
-  if (/simply\s*wholesale|weilianda/.test(norm(p.merchant))) {
+  if (/simply\s*wholesale|weilianda|g[- ]?plus/.test(norm(p.merchant))) {
     const exact=Object.keys(TITLES).find(k=>k!=="all"&&norm(TITLES[k])===norm(p.category));
     if(exact)return exact;
   }
@@ -119,7 +121,7 @@ function dedupe(rows){
   const keys=new Map();
   for(const p of rows){
     if(!p.title || !safeURL(p.affiliate_url))continue;
-    const b=brandKey(p), n=amount(p), key=(b==="simply-wholesale-au"||b==="weilianda-home")?[b,String(p.affiliate_url)].join("|"):b==="sidi"?"sidi|"+norm(p.title):[b,norm(p.title),currency(p),n===null?"":n.toFixed(2)].join("|");
+    const b=brandKey(p), n=amount(p), key=(b==="simply-wholesale-au"||b==="weilianda-home"||b==="gplus-auto")?[b,String(p.affiliate_url)].join("|"):b==="sidi"?"sidi|"+norm(p.title):[b,norm(p.title),currency(p),n===null?"":n.toFixed(2)].join("|");
     const existing=keys.get(key);
     if(!existing||(!safeURL(existing.image_url,true)&&safeURL(p.image_url,true)))keys.set(key,p);
   }
