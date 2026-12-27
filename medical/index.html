@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Medical &amp; Health Supplies | ZOE Amazing Shop</title>
-<meta name="description" content="Explore home medical equipment, first aid, mobility aids, personal care and approved medical supplies from participating retail partners.">
+<meta name="description" content="Explore home medical equipment, first aid, mobility aids, personal care and professional medical supplies from participating retail partners.">
 <meta name="theme-color" content="#123e4e">
 <link rel="canonical" href="https://zoeamazingshop.com/medical/">
-<link rel="stylesheet" href="medical.css?v=1">
-<script src="medical.js?v=1" defer></script>
+<link rel="stylesheet" href="medical.css?v=2">
+<script src="medical.js?v=2" defer></script>
 </head>
 <body>
 <a class="skip" href="#catalog">Skip to products</a>
@@ -26,7 +26,8 @@
     <button data-group="mobility" type="button">Mobility</button>
     <button data-group="personal" type="button">Personal care</button>
     <button data-group="orthopedic" type="button">Orthopedic</button>
-    <button data-group="professional" type="button">Professional supplies</button>
+    <button data-group="facility" type="button">Facility supplies</button>
+    <button data-group="professional" type="button">Specialty supplies</button>
   </nav>
 </header>
 <main class="shell">
@@ -34,7 +35,7 @@
     <div class="intro-content">
       <p class="eyebrow">Medical &amp; health supplies</p>
       <h1>Everyday health.<br><em>Better equipped.</em></h1>
-      <p class="lead">Find health essentials, home medical equipment and everyday care supplies from participating retail partners.</p>
+      <p class="lead">Find home health essentials, medical equipment and professional supplies from participating retail partners.</p>
       <button class="primary" data-group="all" type="button">Browse medical supplies <span aria-hidden="true">→</span></button>
     </div>
     <div class="hero-items" id="heroItems" aria-label="Featured medical products">
@@ -61,6 +62,8 @@
       <label>Department<select id="groupSelect"><option value="all">All medical supplies</option></select></label>
       <label>Subcategory<select id="subSelect" disabled><option value="all">All subcategories</option></select></label>
       <label>Price (USD)<select id="price"><option value="all">Any price</option><option value="under25">Under $25</option><option value="25to100">$25–$99.99</option><option value="100to250">$100–$249.99</option><option value="250plus">$250 and up</option></select></label>
+      <label>Intended audience<select id="audience"><option value="all">All listings</option><option value="consumer">Home &amp; everyday use</option><option value="professional">Professional equipment</option><option value="eligibility">Eligibility check</option></select></label>
+      <label>Availability<select id="stock"><option value="all">All stock statuses</option><option value="InStock">In stock</option><option value="OutOfStock">Out of stock</option></select></label>
       <label>Sort by<select id="sort"><option value="name">Name A–Z</option><option value="priceAsc">Price: low to high</option><option value="priceDesc">Price: high to low</option></select></label>
     </div>
     <div class="product-grid" id="productGrid" aria-live="polite" aria-busy="true"><div class="empty">Loading medical supplies…</div></div>
@@ -69,8 +72,8 @@
   </section>
   <section class="professional-note" id="professional">
     <h2>Medical professionals &amp; care facilities</h2>
-    <p>Browse eligible facility and medical supplies from our affiliate partner. Some medical equipment is intended for professional use or requires additional eligibility review; listings under review are not displayed.</p>
-    <button type="button" class="primary" data-group="professional">Browse available facility supplies →</button>
+    <p>Explore clinical equipment and facility supplies from MFI Medical. Some items are intended only for professional use or may require proof of eligibility. Confirm eligibility, condition, availability and intended use with the retailer before ordering. ZOE does not determine medical suitability or complete purchases.</p>
+    <button type="button" class="primary" data-group="facility">Browse facility supplies →</button>
   </section>
 </main>
 <footer>

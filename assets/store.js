@@ -126,9 +126,16 @@ function createCard(p){
   const article=make("article","product-card"), photo=make("div","product-image"), url=safeURL(p.image_url,true);
   const missing=()=>photo.replaceChildren(make("span","image-missing","Product image unavailable"));
   if(url){const img=make("img");img.src=url;img.alt=String(p.title);img.loading="lazy";img.decoding="async";img.addEventListener("error",missing,{once:true});photo.append(img);}else missing();
-  const info=make("div","product-info"), title=make("h3","product-title",String(p.title)), a=link("View at retailer",safeURL(p.affiliate_url),"shop-button");
+  const info=make("div","product-info"), title=make("h3","product-title",String(p.title)), a=link(p.shop_audience==="eligibility"?"Check eligibility at retailer":String(p.availability||"").toLowerCase().replace(/[^a-z]/g,"")==="outofstock"?"Check availability":p.shop_audience==="professional"?"View professional listing":"View at retailer",safeURL(p.affiliate_url),"shop-button");
   a.append(make("span","","↗"));a.setAttribute("aria-label","View "+p.title+" at retailer (affiliate link)");
-  info.append(make("div","brand",p._brand==="simply-wholesale-au"&&norm(p.brand)!==norm(p.merchant)?String(p.brand||"Simply Wholesale")+" · Simply Wholesale (AU)":brandName(p)),title,make("div","price",formatPrice(p)),make("div","price-note","Retailer price · may change"),a);article.append(photo,info);return article;
+  info.append(make("div","brand",p._brand==="simply-wholesale-au"&&norm(p.brand)!==norm(p.merchant)?String(p.brand||"Simply Wholesale")+" · Simply Wholesale (AU)":brandName(p)),title,make("div","price",formatPrice(p)),make("div","price-note","Retailer price · may change"));
+  const stock=String(p.availability||"").toLowerCase().replace(/[^a-z]/g,"");
+  if(stock==="outofstock")info.append(make("div","price-note","Out of stock · check with retailer"));
+  else if(p.shop_retailer==="mfi-medical")info.append(make("div","price-note",stock==="instock"?"In stock":"Check availability with retailer"));
+  if(p.shop_condition)info.append(make("div","price-note",String(p.shop_condition)));
+  if(p.shop_audience==="eligibility")info.append(make("div","price-note","Eligibility check · confirm with retailer"));
+  else if(p.shop_audience==="professional")info.append(make("div","price-note","Professional equipment · confirm intended use"));
+  info.append(a);article.append(photo,info);return article;
 }
 function partnerCard(offer){
   const card=make("article","product-card travel-card"),
@@ -157,7 +164,7 @@ function matchingPartnerOffers(){
 }
 // Query only the displayed page. Facets are small server-side aggregates.
 const HEADERS={apikey:SUPABASE_KEY,Accept:"application/json"};
-const FIELDS="title,brand,merchant,category,subcategory,image_url,price,currency,affiliate_url,availability,shop_retailer,shop_department,network,external_id";
+const FIELDS="title,brand,merchant,category,subcategory,image_url,price,currency,affiliate_url,availability,shop_condition,shop_audience,shop_retailer,shop_department,network,external_id";
 let hasNext=false, facetsToken=0, requestToken=0, requestController=null, searchTimer=null;
 let allFacets=null, activeFacets=null, selectedFacets=null, activeDepartment="", selectedRetailer="";
 let lastPageOffers=0,lastPageStart=0,lastPageVisibleOffers=0;

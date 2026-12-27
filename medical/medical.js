@@ -4,25 +4,33 @@ const BASE="https://mjetwdjwucymmmrgzwcr.supabase.co";
 const KEY="sb_publishable_agC9QXDTsSnQ2wooArot0Q_meElOOkY";
 const HEADERS={apikey:KEY,Accept:"application/json"};
 const PAGE=24;
-const FIELDS="title,brand,merchant,subcategory,image_url,price,currency,affiliate_url,network,external_id";
+const FIELDS="title,brand,merchant,subcategory,image_url,price,currency,affiliate_url,availability,shop_condition,shop_audience,network,external_id";
 const GROUPS=[
- ["monitoring","Home medical equipment","+","Blood pressure monitors, thermometers and home monitoring",/blood pressure|sphygmomanometer|thermometer|pulse oximeter|health monitor|diagnostic|stethoscope|medical scale|bathroom scale|\bscales?\b/i],
- ["firstaid","First aid & wound care","✚","Bandages, wound dressings and first aid",/first aid|bandage|gauze|wound|dressing/i],
- ["personal","Personal care","✳","Hygiene, grooming and everyday personal care",/personal care|hand sanitizer|hand soap|skin care|oral|groom|hygiene/i],
- ["mobility","Mobility aids","↔","Wheelchairs, walking aids and accessories",/wheelchair|rollator|walker|walking|cane|crutch|mobility/i],
- ["orthopedic","Orthopedic supplies","◇","Supports, braces and compression garments",/orthoped|splint|support|compression|brace|orthotic/i],
  ["diabetes","Diabetes care","◈","Glucose monitoring and diabetic care accessories",/diabet|glucose|test strip|lancet/i],
+ ["mobility","Mobility aids","↔","Wheelchairs, walking aids and accessories",/wheelchair|rollator|walker|walking|\bcane\b|crutch|mobility/i],
  ["bath","Bathroom safety","≋","Shower chairs, bath seats and safety aids",/shower|bathroom|bath bench|bath seat|grab bar|commode/i],
+ ["firstaid","First aid & wound care","✚","Bandages, wound dressings and first aid",/first aid|bandage|gauze|wound|dressing/i],
+ ["orthopedic","Orthopedic supplies","◇","Supports, braces and compression garments",/orthoped|splint|compression|brace|orthotic/i],
+ ["monitoring","Home & patient monitoring","+","Blood pressure monitors, thermometers and monitoring",/blood pressure|sphygmomanometer|thermometer|pulse oximeter|health monitor|patient monitor|stethoscope|medical scale|bathroom scale|\bscales?\b/i],
+ ["respiratory","Respiratory & anesthesia","≈","Respiratory equipment, oxygen and anesthesia supplies",/respiratory|anesthe|oxygen|ventilat|nebuliz|cpap|bipap|airway|breathing/i],
+ ["surgery","Surgical & procedure supplies","✛","Surgical instruments and procedure equipment",/surgic|operating room|endoscop|laparoscop|suture|electrosurg|instrument|cauter/i],
+ ["lab","Laboratory & diagnostics","◉","Laboratory, testing and specimen equipment",/laborator|diagnostic|specimen|centrifug|microscope|reagent|phlebotom|blood collection|analy[sz]er/i],
+ ["imaging","Imaging & radiology","▧","Ultrasound, imaging and radiology equipment",/imaging|radiolog|ultrasound|x.?ray|mammogra|ct scan|\bmri\b/i],
+ ["dental","Dental supplies","◇","Dental and oral care equipment",/dental|orthodont|endodont/i],
+ ["infusion","Infusion & clinical supplies","⊕","Infusion, injection and clinical consumables",/infusion|catheter|syringe|needle|intravenous|dialysis|\biv\b|hypodermic/i],
+ ["emergency","Emergency & critical care","✚","Emergency and critical care equipment",/emergency|defibrillat|resuscitat|crash cart|critical care|\bems\b/i],
  ["rehab","Rehabilitation & therapy","∿","Physical therapy and exercise supplies",/rehab|therapy|exercise|fitness|resistance band|hot and cold|ice pack|cold pack|heat pack/i],
- ["professional","Professional & facility supplies","▦","Approved care-facility and office essentials",/office|facility|hamper|dispenser|paper towel|cabinet|medical storage|stool|clinical furniture|infection control/i],
- ["wellness","Everyday wellness","✧","Other eligible health and wellness essentials",/.*/]
+ ["personal","Personal care","✳","Hygiene, grooming and everyday personal care",/personal care|hand sanitizer|hand soap|skin care|oral care|groom|hygiene/i],
+ ["facility","Facility furniture & supplies","▦","Furniture, storage and infection control",/office|facility|hamper|dispenser|paper towel|cabinet|medical storage|stool|furniture|infection control|hospital bed|exam table|glove|protective equipment/i],
+ ["wellness","Everyday wellness","✧","General wellness and comfort supplies",/wellness|comfort|home care|pillow|cushion/i],
+ ["professional","Other professional & specialty supplies","▦","Additional medical equipment and specialty supplies",/.*/]
 ].map(([id,name,icon,description,re])=>({id,name,icon,description,re}));
 const $=id=>document.getElementById(id);
 const state={group:"all",page:1,next:false,rows:[],facetRows:[],facetsReady:false,facetComplete:false,total:null,controller:null,request:0,timer:null};
-const els={search:$("query"),group:$("groupSelect"),sub:$("subSelect"),price:$("price"),sort:$("sort"),grid:$("productGrid")};
+const els={search:$("query"),group:$("groupSelect"),sub:$("subSelect"),price:$("price"),audience:$("audience"),stock:$("stock"),sort:$("sort"),grid:$("productGrid")};
 const names=new Map(GROUPS.map(g=>[g.id,g.name]));
 function make(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
-function asGroup(label){return GROUPS.find(g=>g.re.test(label||""))?.id||"wellness";}
+function asGroup(label){return GROUPS.find(g=>g.re.test(label||""))?.id||"professional";}
 function linkOK(value){try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="mfimedical.sjv.io"&&!u.username&&!u.password?u.href:"";}catch{return "";}}
 function imageOK(value){try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}}
 function money(p){const n=Number(p.price);if(p.price==null||p.price===""||!Number.isFinite(n)||n<0)return "See retailer";try{return new Intl.NumberFormat("en-US",{style:"currency",currency:p.currency||"USD"}).format(n);}catch{return "See retailer";}}
@@ -60,25 +68,18 @@ function updateOptions(){
   if(b.dataset.group!=="all")b.disabled=!state.facetsReady||visibleCount(b.dataset.group)===0;
  });
 }
-async function facet(dep){
- const r=await fetch(BASE+"/rest/v1/rpc/zoe_shop_facets",{method:"POST",headers:{...HEADERS,"Content-Type":"application/json"},body:JSON.stringify({p_department:dep,p_retailer:"mfi-medical"})});
- if(!r.ok)throw Error("Facet HTTP "+r.status);
- const f=await r.json();if(!f||!Array.isArray(f.subcategories)||!Array.isArray(f.retailers))throw Error("Unexpected facet response");
- return {f,dep};
-}
 async function loadFacets(){
- const result=await Promise.allSettled([facet("health"),facet("office")]), fulfilled=result.filter(x=>x.status==="fulfilled").map(x=>x.value);
- const map=new Map();let total=0;
- for(const {f} of fulfilled){
-  const merchant=f.retailers.find(r=>r.key==="mfi-medical");total+=Number(merchant?.count)||0;
-  for(const x of f.subcategories){
-   if(!x.key)continue;
-   const key=String(x.key),n=Number(x.count)||0;const prev=map.get(key);
-   map.set(key,{key,label:String(x.label||x.key),group:asGroup(key),count:n+(prev?.count||0)});
-  }
+ try {
+  const r=await fetch(BASE+"/rest/v1/rpc/zoe_medical_facets",{headers:HEADERS});
+  if(!r.ok)throw Error("Facet HTTP "+r.status);
+  const f=await r.json();if(!f||!Array.isArray(f.subcategories))throw Error("Unexpected facet response");
+  state.facetRows=f.subcategories.filter(x=>x.key).map(x=>({key:String(x.key),label:String(x.label||x.key),group:asGroup(String(x.key)),count:Number(x.count)||0}));
+  state.facetsReady=true;state.facetComplete=true;state.total=Number(f.total)||0;
+  $("departmentStatus").textContent="";
+ }catch(e){
+  state.facetsReady=false;state.facetComplete=false;state.total=null;
+  $("departmentStatus").textContent="Department totals are temporarily unavailable. You can still search all supplies.";
  }
- state.facetRows=[...map.values()];state.facetsReady=fulfilled.length>0;state.facetComplete=fulfilled.length===2;state.total=state.facetComplete?total:null;
- $("departmentStatus").textContent=state.facetComplete?"": "Some department totals are unavailable. You can still browse all supplies.";
  setupDepartments();updateOptions();renderLabels();
 }
 function filterParams(){
@@ -94,12 +95,15 @@ function filterParams(){
  const ranges={under25:["lt.25"],"25to100":["gte.25","lt.100"],"100to250":["gte.100","lt.250"],"250plus":["gte.250"]};
  for(const v of ranges[els.price.value]||[])q.append("price",v);
  q.set("currency","eq.USD");
+ if(els.audience.value==="consumer")q.set("or","(shop_audience.eq.consumer,shop_audience.is.null)");
+ else if(els.audience.value!=="all")q.set("shop_audience","eq."+els.audience.value);
+ if(els.stock.value!=="all")q.set("availability","eq."+els.stock.value);
  const order=els.sort.value==="priceAsc"?"price.asc.nullslast,":els.sort.value==="priceDesc"?"price.desc.nullslast,":"";
  q.set("order",order+"title.asc,network.asc,external_id.asc");
  return q;
 }
 function cachedCount(){
- if(!state.facetComplete||els.search.value.trim()||els.price.value!=="all")return null;
+ if(!state.facetComplete||els.search.value.trim()||els.price.value!=="all"||els.audience.value!=="all"||els.stock.value!=="all")return null;
  if(els.sub.value!=="all")return state.facetRows.find(r=>r.key===els.sub.value)?.count??null;
  if(state.group==="all")return state.total;
  return visibleCount(state.group);
@@ -119,7 +123,13 @@ function productCard(p){
  const info=make("div","product-info");
  const manufacturer=p.brand&&p.brand!=="MFI Medical"?String(p.brand)+" · MFI Medical":"MFI Medical";
  info.append(make("span","maker",manufacturer),make("h3","product-title",String(p.title)),make("div","product-price",money(p)),make("span","product-price-note","Retailer price · may change"));
- const btn=make("a","product-link","View at retailer");btn.href=a;btn.target="_blank";btn.rel="sponsored nofollow noopener noreferrer";btn.setAttribute("aria-label","View "+p.title+" at MFI Medical (affiliate link)");btn.append(make("span","","↗"));info.append(btn);card.append(imgBox,info);return card;
+ const stock=String(p.availability||"").toLowerCase().replace(/[^a-z]/g,"");
+ const soldOut=stock==="outofstock",eligible=p.shop_audience==="eligibility",professional=p.shop_audience==="professional";
+ info.append(make("span","listing-state "+(soldOut?"stock-out":"stock-neutral"),soldOut?"Out of stock":stock==="instock"?"In stock":"Check availability with retailer"));
+ if(p.shop_condition)info.append(make("span","listing-state stock-neutral",String(p.shop_condition)));
+ if(eligible)info.append(make("span","listing-state eligibility","Eligibility check · confirm with retailer"));
+ else if(professional)info.append(make("span","listing-state professional","Professional equipment · confirm intended use"));
+ const btn=make("a","product-link",eligible?"Check eligibility at retailer":soldOut?"Check availability":professional?"View professional listing":"View at retailer");btn.href=a;btn.target="_blank";btn.rel="sponsored nofollow noopener noreferrer";btn.setAttribute("aria-label","View "+p.title+" at MFI Medical (affiliate link)");btn.append(make("span","","↗"));info.append(btn);card.append(imgBox,info);return card;
 }
 function empty(message,description,retryButton){
  els.grid.replaceChildren();const e=make("div","empty");e.append(make("strong","",message),make("div","",description));
@@ -151,13 +161,13 @@ async function loadPage(resetPage=true){
 function scrollCatalog(){ $("catalog").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}); }
 function chooseGroup(group){
  if(group!=="all"&&(!state.facetsReady||!visibleCount(group)))return;
- clearTimeout(state.timer);state.group=group;els.search.value="";els.sub.value="all";els.price.value="all";setupDepartments();updateOptions();loadPage();scrollCatalog();
+ clearTimeout(state.timer);state.group=group;els.search.value="";els.sub.value="all";els.price.value="all";els.audience.value="all";els.stock.value="all";setupDepartments();updateOptions();loadPage();scrollCatalog();
 }
-function reset(){clearTimeout(state.timer);state.group="all";els.search.value="";els.price.value="all";els.sub.value="all";els.sort.value="name";setupDepartments();updateOptions();loadPage();}
+function reset(){clearTimeout(state.timer);state.group="all";els.search.value="";els.price.value="all";els.audience.value="all";els.stock.value="all";els.sub.value="all";els.sort.value="name";setupDepartments();updateOptions();loadPage();}
 async function featured(){
  const sets=[["Blood Pressure Monitors","Thermometers","Pulse Oximeters"],["Shower Chairs","Grab Bars","Personal Care"],["Walkers","Wheelchairs","Rollators","Office Chairs"]];
  const picks=await Promise.allSettled(sets.map(async values=>{
-  const q=baseParams(1);q.set("subcategory",quoteIn(values));q.set("image_url","not.is.null");q.set("order","title.asc,network.asc,external_id.asc");
+  const q=baseParams(1);q.set("availability","eq.InStock");q.set("or","(shop_audience.eq.consumer,shop_audience.is.null)");q.set("subcategory",quoteIn(values));q.set("image_url","not.is.null");q.set("order","title.asc,network.asc,external_id.asc");
   const rows=await rowsFor(q);return rows[0];
  }));
  const items=picks.filter(r=>r.status==="fulfilled"&&r.value&&linkOK(r.value.affiliate_url)&&imageOK(r.value.image_url)).map(r=>r.value);
@@ -173,7 +183,7 @@ document.querySelectorAll("[data-group]").forEach(b=>b.addEventListener("click",
 $("topSearch").addEventListener("submit",e=>{e.preventDefault();clearTimeout(state.timer);state.group="all";els.sub.value="all";updateOptions();loadPage();scrollCatalog();});
 els.search.addEventListener("input",()=>{clearTimeout(state.timer);state.timer=setTimeout(()=>loadPage(),300);});
 els.group.addEventListener("change",()=>chooseGroup(els.group.value));
-[els.sub,els.price,els.sort].forEach(el=>el.addEventListener("change",()=>loadPage()));
+[els.sub,els.price,els.audience,els.stock,els.sort].forEach(el=>el.addEventListener("change",()=>loadPage()));
 $("reset").addEventListener("click",reset);
 $("prev").addEventListener("click",()=>{if(state.page>1){state.page--;loadPage(false);scrollCatalog();}});
 $("next").addEventListener("click",()=>{if(state.next){state.page++;loadPage(false);scrollCatalog();}});
