@@ -4,7 +4,7 @@
 const SUPABASE_URL = "https://mjetwdjwucymmmrgzwcr.supabase.co";
 const SUPABASE_KEY = "sb_publishable_agC9QXDTsSnQ2wooArot0Q_meElOOkY";
 const BATCH = 1000, PER_PAGE = 24;
-const TITLES = {all:"Discover products",kitchen:"Kitchen & Dining",sports:"Sports, Cycling & Outdoors",auto:"Automotive",home:"Home & Garden",electronics:"Electronics & Technology",fashion:"Fashion & Accessories",beauty:"Beauty & Personal Care",health:"Health & Wellness",tools:"Tools & Home Improvement",travel:"Travel",software:"Business & Software",other:"Other Products"};
+const TITLES = {all:"Discover products",kitchen:"Kitchen & Dining",sports:"Sports, Cycling & Outdoors",auto:"Automotive",home:"Home & Garden",electronics:"Electronics & Technology",fashion:"Fashion & Accessories",beauty:"Beauty & Personal Care",health:"Health & Wellness",tools:"Tools & Home Improvement",travel:"Travel",software:"Business & Software",pet:"Pet Supplies",office:"Office & School Supplies",baby:"Baby, Kids & Toys",hobbies:"Arts, Music & Hobbies",food:"Food & Beverages",other:"Other Products"};
 const HELIUM = "https://i.helium10.com/VOK9x3";
 // Direct booking and rewards offers, separate from the product database.
 // Use only approved tracking links supplied by the store owner.
@@ -22,6 +22,7 @@ const TRAVEL_OFFERS = [
 ];
 // Partner offers supplement catalog listings. They are not product records.
 const PARTNER_OFFERS = [
+  {"id":"simply-wholesale-au","brand":"Simply Wholesale (AU)","departments":["home", "auto", "pet", "tools", "health", "sports", "baby", "beauty", "fashion", "hobbies", "electronics", "kitchen", "food", "office"],"label":"Australia · Online department store","title":"Explore Simply Wholesale Australia","description":"Browse home essentials, electronics, kitchenware, furniture, fashion and sporting goods. Check Australian pricing, shipping destinations and availability with the retailer.","keywords":"simply wholesale au australia australian electronics computer consumer technology home garden furniture home improvement tools kitchen dining sporting goods outdoor sports fashion clothing jewelry household supplies","url":"https://simplywholesaleau.onepath.io/DWPYaa","logo":"https://app.impact.com/display-logo-via-campaign/58662","button":"Shop Simply Wholesale","style":"homeware"},
   {"id":"tami-tami","brand":"Tami Tami","departments":["home"],"label":"Furniture & home comfort","title":"Explore Tami Tami adjustable furniture","description":"Browse adjustable bed frames, power lift recliners and other home comfort furniture. Check product details and pricing on the retailer’s website.","keywords":"tami tami tamitami furniture home garden bed bath bedroom adjustable bed frame power lift recliner chair living room home comfort","url":"https://tamitami.sjv.io/1G0XVz","logo":"https://app.impact.com/display-logo-via-campaign/60359","button":"Shop Tami Tami","style":"homeware"},
   ...TRAVEL_OFFERS.map(o=>({...o,departments:["travel"]})),
   {"id":"innova","brand":"Innova Electronics","departments":["auto"],"label":"Automotive diagnostics","title":"Explore Innova diagnostic tools","description":"Browse automotive code readers, OBD2 scanners, multimeters and diagnostic accessories.","keywords":"automotive car vehicle obd obd2 scanner repair diagnostics multimeter","url":"https://innovaelectronics.sjv.io/QYooQ3","logo":"https://cdn3.impact.com/display-campaign-image/161650.gif","button":"Shop Innova","style":"automotive"},
@@ -45,10 +46,11 @@ const PARTNER_OFFERS = [
   {"id":"lotus-flow","brand":"Lotus Flow","departments":["software"],"label":"Apps & digital products","title":"Discover the Lotus Flow app","description":"Explore the Lotus Flow app and its features on the partner website. Check current pricing and subscription terms before signing up.","keywords":"lotus flow app apps download digital software mobile","url":"https://lotusflow.sjv.io/xJWWB3","logo":"https://app.impact.com/display-logo-via-campaign/60450","button":"Explore Lotus Flow","style":"technology"}
 ];
 const $ = id => document.getElementById(id);
-const search = $("searchInput"), category = $("categoryFilter"), brand = $("brandFilter"), price = $("priceFilter"), sort = $("sortFilter");
+const search = $("searchInput"), category = $("categoryFilter"), brand = $("brandFilter"), price = $("priceFilter"), sort = $("sortFilter"), subcategory = $("subcategoryFilter");
 let products = [], filtered = [], page = 1, status = "loading", loadGeneration = 0;
 const norm = v => String(v ?? "").normalize("NFKC").toLowerCase().replace(/[®™©]/g,"").replace(/\s+/g," ").trim();
 function brandKey(p) {
+  if (/simply\s*wholesale/.test(norm(p.merchant))) return "simply-wholesale-au";
   const t = norm(p.brand || p.merchant).replace(/\bmigration\b/g,"").trim();
   if (/\bsidi\b/.test(t)) return "sidi";
   if (/innova/.test(t)) return "innova";
@@ -69,6 +71,7 @@ function brandKey(p) {
   if (/sports research/.test(t))return "sports-research";
   if (/lotus flow/.test(t))return "lotus-flow";
   if (/tami[- ]?tami/.test(t))return "tami-tami";
+  if (/simply\s*wholesale/.test(t))return "simply-wholesale-au";
   const travelKeys=[["pelago","pelago"],["trip1","trip1"],["connectmiles","copa"],["hilton honors","hilton"],["world of hyatt","hyatt"],["trueblue","jetblue"],["flying blue","flyingblue"],["atmos rewards","alaska"],["rapid rewards","southwest"],["mileageplus","united"]];
   for(const [term,id] of travelKeys){if(t.includes(term))return "travel:"+id;}
   return t || "other";
@@ -82,6 +85,10 @@ function brandName(p) {
   return String(p.brand || p.merchant || "Other brands").replace(/\s+migration\b/ig,"").trim();
 }
 function niche(p) {
+  if (/simply\s*wholesale/.test(norm(p.merchant))) {
+    const exact=Object.keys(TITLES).find(k=>k!=="all"&&norm(TITLES[k])===norm(p.category));
+    if(exact)return exact;
+  }
   const b = norm(p.brand)+" "+norm(p.merchant), t = norm([p.category,p.subcategory,p.title].filter(Boolean).join(" "));
   if(brandKey(p).startsWith("travel:"))return "travel";
   if (/innova/.test(b) || /\b(obd[12]?|automotive|car scanner|car diagnostic|vehicle diagnostic|code reader|car adapter)\b/.test(t)) return "auto";
@@ -110,7 +117,7 @@ function dedupe(rows){
   const keys=new Map();
   for(const p of rows){
     if(!p.title || !safeURL(p.affiliate_url))continue;
-    const b=brandKey(p), n=amount(p), key=b==="sidi"?"sidi|"+norm(p.title):[b,norm(p.title),currency(p),n===null?"":n.toFixed(2)].join("|");
+    const b=brandKey(p), n=amount(p), key=b==="simply-wholesale-au"?[b,String(p.affiliate_url)].join("|"):b==="sidi"?"sidi|"+norm(p.title):[b,norm(p.title),currency(p),n===null?"":n.toFixed(2)].join("|");
     const existing=keys.get(key);
     if(!existing||(!safeURL(existing.image_url,true)&&safeURL(p.image_url,true)))keys.set(key,p);
   }
@@ -125,7 +132,7 @@ function featuredOrder(list){
   for(const g of groups.values())g.sort((a,b)=>rank(b)-rank(a)||String(a.title).localeCompare(String(b.title)));
   const priority=["chefman","dowan","sidi","innova","protoarc"];
   const buckets=[...groups].sort((a,b)=>{const ax=priority.indexOf(a[0]),bx=priority.indexOf(b[0]);return (ax<0?99:ax)-(bx<0?99:bx)||a[0].localeCompare(b[0]);}).map(x=>x[1]);
-  const result=[];for(let i=0;;i++){let count=0;for(const g of buckets){if(g[i]){result.push(g[i]);count++;}}if(!count)break;}return result;
+  const result=[];let active=buckets;for(let i=0;active.length;i++){const next=[];for(const g of active){result.push(g[i]);if(i+1<g.length)next.push(g);}active=next;}return result;
 }
 function make(tag,cls,content){const e=document.createElement(tag);if(cls)e.className=cls;if(content!==undefined)e.textContent=content;return e;}
 function link(label,url,cls){const a=make("a",cls,label);a.href=url;a.target="_blank";a.rel="sponsored nofollow noopener noreferrer";return a;}
@@ -135,7 +142,7 @@ function createCard(p){
   if(url){const img=make("img");img.src=url;img.alt=String(p.title);img.loading="lazy";img.decoding="async";img.addEventListener("error",missing,{once:true});photo.append(img);}else missing();
   const info=make("div","product-info"), title=make("h3","product-title",String(p.title)), a=link("View at retailer",safeURL(p.affiliate_url),"shop-button");
   a.append(make("span","","↗"));a.setAttribute("aria-label","View "+p.title+" at retailer (affiliate link)");
-  info.append(make("div","brand",brandName(p)),title,make("div","price",formatPrice(p)),make("div","price-note","Retailer price · may change"),a);article.append(photo,info);return article;
+  info.append(make("div","brand",p._brand==="simply-wholesale-au"&&norm(p.brand)!==norm(p.merchant)?String(p.brand||"Simply Wholesale")+" · Simply Wholesale (AU)":brandName(p)),title,make("div","price",formatPrice(p)),make("div","price-note","Retailer price · may change"),a);article.append(photo,info);return article;
 }
 function partnerCard(offer){
   const card=make("article","product-card travel-card"),
@@ -157,7 +164,7 @@ function partnerCard(offer){
 }
 function matchingPartnerOffers(){
   const words=norm(search.value).replace(/helium10/g,"helium 10").split(" ").filter(Boolean);
-  if((category.value==="all"&&words.length===0&&brand.value==="all")||price.value!=="all")return [];
+  if((category.value==="all"&&words.length===0&&brand.value==="all")||price.value!=="all"||subcategory.value!=="all")return [];
   const matches=PARTNER_OFFERS.filter(o=>(category.value==="all"||o.departments.includes(category.value))&&(brand.value==="all"||brand.value===o.id)&&words.every(w=>norm([o.brand,o.title,o.label,o.description,o.keywords,...o.departments.map(d=>TITLES[d])].join(" ")).includes(w)));
   return sort.value==="name"?matches.sort((a,b)=>a.title.localeCompare(b.title)):matches;
 }
@@ -176,7 +183,7 @@ function applyFilters(reset=true){
     return;
   }
   const words=norm(search.value).split(" ").filter(Boolean);
-  filtered=products.filter(p=>(category.value==="all"||p._niche===category.value)&&(brand.value==="all"||p._brand===brand.value)&&priceMatch(p)&&words.every(w=>p._search.includes(w)));
+  filtered=products.filter(p=>(category.value==="all"||p._niche===category.value)&&(brand.value==="all"||p._brand===brand.value)&&(subcategory.value==="all"||norm(p.subcategory)===subcategory.value)&&priceMatch(p)&&words.every(w=>p._search.includes(w)));
   if(sort.value==="featured")filtered=featuredOrder(filtered);
   else if(sort.value==="name")filtered.sort((a,b)=>String(a.title).localeCompare(String(b.title)));
   else {
@@ -214,9 +221,22 @@ function updateBrandOptions(){
   brand.replaceChildren(new Option("All brands","all"),...[...map].sort((a,b)=>a[1].localeCompare(b[1])).map(([key,name])=>new Option(name,key)));
   brand.value=map.has(selected)?selected:"all";
 }
-function resetFilters(scroll=false){search.value="";category.value="all";price.value="all";sort.value="featured";updateBrandOptions();brand.value="all";applyFilters();if(scroll)scrollProducts();}
+function updateSubcategoryOptions(reset=false){
+  const selected=reset?"all":subcategory.value,map=new Map();
+  if(category.value!=="all"){
+    for(const p of products){
+      if(p._niche!==category.value||(brand.value!=="all"&&brand.value!==p._brand))continue;
+      const label=String(p.subcategory||"").trim(), key=norm(label);
+      if(key&&key!=="uncategorized"&&key!=="all")map.set(key,label);
+    }
+  }
+  subcategory.replaceChildren(new Option("All subcategories","all"),...[...map].sort((a,b)=>a[1].localeCompare(b[1])).map(([key,label])=>new Option(label,key)));
+  subcategory.value=map.has(selected)?selected:"all";
+  subcategory.disabled=!map.size;
+}
+function resetFilters(scroll=false){search.value="";category.value="all";price.value="all";sort.value="featured";updateBrandOptions();brand.value="all";updateSubcategoryOptions(true);applyFilters();if(scroll)scrollProducts();}
 function scrollProducts(){ $("products").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}); }
-function selectNiche(n){if(!TITLES[n])return;category.value=n;search.value="";price.value="all";brand.value="all";updateBrandOptions();applyFilters();scrollProducts();}
+function selectNiche(n){if(!TITLES[n])return;category.value=n;search.value="";price.value="all";brand.value="all";updateBrandOptions();updateSubcategoryOptions(true);applyFilters();scrollProducts();}
 function updateDepartments(){
   const buckets=new Map();for(const p of featuredOrder(products)){if(!buckets.has(p._niche))buckets.set(p._niche,[]);buckets.get(p._niche).push(p);}
   for(const node of document.querySelectorAll("[data-dept-count]")){
@@ -266,23 +286,25 @@ async function loadProducts(){
       if(offset>=1000000)throw Error("Catalog safety limit");
     }
     if(token!==loadGeneration)return;
-    products=dedupe(rows);status="ready";updateBrandOptions();updateDepartments();applyFilters();
+    products=dedupe(rows);status="ready";updateBrandOptions();updateSubcategoryOptions();updateDepartments();applyFilters();
   }catch(err){
     if(token!==loadGeneration)return;
     console.error("ZOE catalog:",err.message);
-    status="error";updateBrandOptions();updateDepartments();applyFilters();
+    status="error";updateBrandOptions();updateSubcategoryOptions();updateDepartments();applyFilters();
   }
 }
 document.querySelectorAll("[data-niche]").forEach(b=>b.addEventListener("click",()=>selectNiche(b.dataset.niche)));
 $("toggleDepartments").addEventListener("click",()=>{const expanded=$("toggleDepartments").getAttribute("aria-expanded")!=="true";$("toggleDepartments").setAttribute("aria-expanded",String(expanded));$("toggleDepartments").innerHTML=expanded?'Fewer departments <span aria-hidden="true">−</span>':'All departments <span aria-hidden="true">+</span>';$("moreDepartments").hidden=!expanded;});
-$("searchForm").addEventListener("submit",e=>{e.preventDefault();category.value="all";brand.value="all";price.value="all";updateBrandOptions();applyFilters();scrollProducts();});
+$("searchForm").addEventListener("submit",e=>{e.preventDefault();category.value="all";brand.value="all";price.value="all";updateBrandOptions();updateSubcategoryOptions(true);applyFilters();scrollProducts();});
 search.addEventListener("input",()=>applyFilters());
-category.addEventListener("change",()=>{brand.value="all";updateBrandOptions();applyFilters();});
-[brand,price,sort].forEach(e=>e.addEventListener("change",()=>applyFilters()));
+category.addEventListener("change",()=>{brand.value="all";updateBrandOptions();updateSubcategoryOptions(true);applyFilters();});
+brand.addEventListener("change",()=>{updateSubcategoryOptions(true);applyFilters();});
+[subcategory,price,sort].forEach(e=>e.addEventListener("change",()=>applyFilters()));
 $("resetFilters").addEventListener("click",()=>resetFilters());
 $("previousButton").addEventListener("click",()=>{if(page>1){page--;render();scrollProducts();}});
 $("nextButton").addEventListener("click",()=>{page++;render();scrollProducts();});
 $("year").textContent=new Date().getFullYear();
 updateBrandOptions();
+updateSubcategoryOptions();
 updateDepartments();
 loadProducts();
