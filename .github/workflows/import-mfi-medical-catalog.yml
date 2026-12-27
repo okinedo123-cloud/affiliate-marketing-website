@@ -1,0 +1,45 @@
+name: Import MFI Medical Catalog
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Preview or insert the complete supplied MFI Medical snapshot"
+        required: true
+        type: choice
+        default: preview
+        options: [preview, sync]
+permissions:
+  contents: read
+concurrency:
+  group: impact-production-import
+  cancel-in-progress: false
+jobs:
+  import-mfi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SYNC_MODE: ${{ inputs.mode }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      BRANDSMART_IMPORT_KEY: ${{ secrets.BRANDSMART_IMPORT_KEY }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install encryption dependency
+        run: python3 -m pip install "cryptography>=43,<51"
+      - name: Validate catalog and plan inserts
+        run: python3 scripts/import_mfi_medical_catalog.py prepare
+      - name: Save encrypted insertion plan
+        if: env.SYNC_MODE == 'sync'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mfi-medical-insert-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/zoe-mfi-medical/insertion-plan.enc
+          if-no-files-found: error
+          retention-days: 14
+      - name: Insert and verify in bounded batches
+        if: env.SYNC_MODE == 'sync'
+        run: python3 scripts/import_mfi_medical_catalog.py apply
+      - name: Remove temporary private plan
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/zoe-mfi-medical"

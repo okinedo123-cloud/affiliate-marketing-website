@@ -57,14 +57,16 @@ def db_headers(key):
         headers["Authorization"] = "Bearer " + key
     return headers
 
-def database_snapshot(url,key):
-    """Scoped snapshot of the six daily retailers, preserving affected rows for backup."""
+def database_snapshot(url,key,scoped=False):
+    """Legacy full snapshot by default; daily sync explicitly requests its six-retailer scope."""
     headers = {**db_headers(key),"Prefer":"count=exact"}
     rows = []
     seen = set()
     expected = None
     while len(rows) < 100000:
-        params = {"select":"*","shop_daily_scope":"in.(chefman,dowan,innova,martinic,protoarc,sidi)","order":"network.asc,external_id.asc","limit":"500","offset":str(len(rows))}
+        params = {"select":"*","order":"network.asc,external_id.asc","limit":"500","offset":str(len(rows))}
+        if scoped:
+            params["shop_daily_scope"]="in.(chefman,dowan,innova,martinic,protoarc,sidi)"
         result, response_headers = get(url.rstrip("/")+"/rest/v1/products?"+urlencode(params),headers,"Supabase snapshot")
         if not isinstance(result,list):
             raise RuntimeError("Unexpected database response")
@@ -89,7 +91,7 @@ def database_snapshot(url,key):
             return sorted(rows,key=primary)
         if not result or len(rows) > expected:
             raise RuntimeError("Incomplete database snapshot")
-    raise RuntimeError("Scoped daily-feed safety limit reached")
+    raise RuntimeError("Snapshot safety limit reached; use a scoped catalog importer")
 
 def canonical_json(value):
     return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode("utf-8")
@@ -343,7 +345,7 @@ def prepare(values, root):
     mode=os.environ.get("SYNC_MODE","preview")
     if mode not in ("preview","sync"):
         raise RuntimeError("Invalid sync mode")
-    db=database_snapshot(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"])
+    db=database_snapshot(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"],scoped=True)
     print("Scoped daily database snapshot:",len(db),"rows.",flush=True)
     try:
         print("Total database rows:",count_inventory(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"]),flush=True)
@@ -401,7 +403,7 @@ def apply(values,root):
     products=plan["products"]
     if len(products)!=len({primary(p) for p in products}) or {primary(p) for p in products}!={tuple(k) for k in backup["affected_keys"]}:
         raise RuntimeError("Plan keys do not match backup")
-    current=database_snapshot(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"])
+    current=database_snapshot(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"],scoped=True)
     if snapshot_hash(current)!=plan["snapshot_hash"]:
         raise RuntimeError("Database changed since backup; rerun safely")
     existing={primary(r) for r in current}
@@ -416,7 +418,7 @@ def apply(values,root):
         count=min(start+BATCH,len(products))
         if count%1000==0 or count==len(products):
             print(f"  Applied {count:,}/{len(products):,} records.",flush=True)
-    verified=database_snapshot(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"])
+    verified=database_snapshot(values["SUPABASE_URL"],values["SUPABASE_SECRET_KEY"],scoped=True)
     by_primary={primary(r):r for r in verified}
     failed=sum(not pkey in by_primary or not matches(by_primary[pkey],p) for p in products for pkey in [primary(p)])
     if failed:
