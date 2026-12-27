@@ -1,0 +1,49 @@
+name: Import Weilianda Home Catalog Snapshot
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Preview, or import the supplied Weilianda Home catalog snapshot"
+        required: true
+        type: choice
+        default: preview
+        options: [preview, sync]
+permissions:
+  contents: read
+concurrency:
+  group: impact-production-import
+  cancel-in-progress: false
+jobs:
+  weiliandahome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SYNC_MODE: ${{ inputs.mode }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install backup encryption dependency
+        run: python3 -m pip install "cryptography>=43,<51"
+      - name: Validate Weilianda Home catalog and prepare backup
+        env:
+          BRANDSMART_IMPORT_KEY: ${{ secrets.BRANDSMART_IMPORT_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 scripts/import_weilianda_home_snapshot.py prepare
+      - name: Save encrypted pre-import backup
+        if: env.SYNC_MODE == 'sync'
+        uses: actions/upload-artifact@v4
+        with:
+          name: weiliandahome-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/zoe-weiliandahome-import/products-before.enc
+          if-no-files-found: error
+          retention-days: 14
+      - name: Import Weilianda Home products and verify
+        if: env.SYNC_MODE == 'sync'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 scripts/import_weilianda_home_snapshot.py apply
+      - name: Remove temporary private files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/zoe-weiliandahome-import"
