@@ -22,6 +22,7 @@ const TRAVEL_OFFERS = [
 ];
 // Partner offers supplement catalog listings. They are not product records.
 const PARTNER_OFFERS = [
+  {"id":"tami-tami","brand":"Tami Tami","departments":["home"],"label":"Furniture & home comfort","title":"Explore Tami Tami adjustable furniture","description":"Browse adjustable bed frames, power lift recliners and other home comfort furniture. Check product details and pricing on the retailer’s website.","keywords":"tami tami tamitami furniture home garden bed bath bedroom adjustable bed frame power lift recliner chair living room home comfort","url":"https://tamitami.sjv.io/1G0XVz","logo":"https://app.impact.com/display-logo-via-campaign/60359","button":"Shop Tami Tami","style":"homeware"},
   ...TRAVEL_OFFERS.map(o=>({...o,departments:["travel"]})),
   {"id":"innova","brand":"Innova Electronics","departments":["auto"],"label":"Automotive diagnostics","title":"Explore Innova diagnostic tools","description":"Browse automotive code readers, OBD2 scanners, multimeters and diagnostic accessories.","keywords":"automotive car vehicle obd obd2 scanner repair diagnostics multimeter","url":"https://innovaelectronics.sjv.io/QYooQ3","logo":"https://cdn3.impact.com/display-campaign-image/161650.gif","button":"Shop Innova","style":"automotive"},
   {"id":"protoarc","brand":"ProtoArc","departments":["electronics","home"],"label":"Ergonomic workspace","title":"Discover ergonomic workspace products","description":"Explore ergonomic keyboards, mice, office chairs and workspace accessories.","keywords":"electronics home office chair keyboard mouse ergonomic workspace peripherals","url":"https://protoarc.sjv.io/oNZ4QO","logo":"https://cdn2.impact.com/display-campaign-image/171962.gif","button":"Shop ProtoArc","style":"technology"},
@@ -67,6 +68,7 @@ function brandKey(p) {
   if (/ways2well/.test(t))return "ways2well";
   if (/sports research/.test(t))return "sports-research";
   if (/lotus flow/.test(t))return "lotus-flow";
+  if (/tami[- ]?tami/.test(t))return "tami-tami";
   const travelKeys=[["pelago","pelago"],["trip1","trip1"],["connectmiles","copa"],["hilton honors","hilton"],["world of hyatt","hyatt"],["trueblue","jetblue"],["flying blue","flyingblue"],["atmos rewards","alaska"],["rapid rewards","southwest"],["mileageplus","united"]];
   for(const [term,id] of travelKeys){if(t.includes(term))return "travel:"+id;}
   return t || "other";
