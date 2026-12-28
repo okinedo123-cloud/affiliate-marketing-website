@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#123e4e">
 <link rel="canonical" href="https://zoeamazingshop.com/medical/">
 <link rel="stylesheet" href="medical.css?v=2">
-<script src="medical.js?v=2" defer></script>
+<script src="medical.js?v=3" defer></script>
 </head>
 <body>
 <a class="skip" href="#catalog">Skip to products</a>
@@ -28,6 +28,7 @@
     <button data-group="orthopedic" type="button">Orthopedic</button>
     <button data-group="facility" type="button">Facility supplies</button>
     <button data-group="professional" type="button">Specialty supplies</button>
+    <button data-group="general" type="button">General medical equipment</button>
   </nav>
 </header>
 <main class="shell">
@@ -64,7 +65,7 @@
       <label>Price (USD)<select id="price"><option value="all">Any price</option><option value="under25">Under $25</option><option value="25to100">$25–$99.99</option><option value="100to250">$100–$249.99</option><option value="250plus">$250 and up</option></select></label>
       <label>Intended audience<select id="audience"><option value="all">All listings</option><option value="consumer">Home &amp; everyday use</option><option value="professional">Professional equipment</option><option value="eligibility">Eligibility check</option></select></label>
       <label>Availability<select id="stock"><option value="all">All stock statuses</option><option value="InStock">In stock</option><option value="OutOfStock">Out of stock</option></select></label>
-      <label>Sort by<select id="sort"><option value="name">Name A–Z</option><option value="priceAsc">Price: low to high</option><option value="priceDesc">Price: high to low</option></select></label>
+      <label>Sort by<select id="sort"><option value="name">Name A–Z</option><option value="category">Subcategory, then name A–Z</option><option value="priceAsc">Price: low to high</option><option value="priceDesc">Price: high to low</option></select></label>
     </div>
     <div class="product-grid" id="productGrid" aria-live="polite" aria-busy="true"><div class="empty">Loading medical supplies…</div></div>
     <div class="pagination" id="pagination" hidden><button type="button" id="prev">← Previous</button><span id="pageInfo">Page 1</span><button type="button" id="next">Next →</button></div>
