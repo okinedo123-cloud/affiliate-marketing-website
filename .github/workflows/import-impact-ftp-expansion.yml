@@ -1,0 +1,37 @@
+name: Import Impact FTP Expansion
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Preview only, or insert after reviewing the exact plan SHA256
+        type: choice
+        options: [preview, insert]
+        default: preview
+      approved_plan:
+        description: Paste preview SHA256 only for insert mode
+        type: string
+        required: false
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: impact-ftp-expansion
+  cancel-in-progress: false
+jobs:
+  expansion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Plan or insert validated FTP products
+        env:
+          IMPACT_FTP_USERNAME: ${{ secrets.IMPACT_FTP_USERNAME }}
+          IMPACT_FTP_PASSWORD: ${{ secrets.IMPACT_FTP_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          FTP_EXPANSION_MODE: ${{ inputs.mode }}
+          FTP_APPROVED_PLAN: ${{ inputs.approved_plan }}
+        run: python3 -u scripts/impact_ftp_expand.py
