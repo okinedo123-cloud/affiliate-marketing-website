@@ -1,0 +1,45 @@
+name: Import Impact Five Merchant Catalogs
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Import the fixed validated snapshots, or preview only
+        type: choice
+        options: [import, preview]
+        default: import
+permissions:
+  contents: read
+concurrency:
+  group: impact-five-merchant-import
+  cancel-in-progress: false
+jobs:
+  import-catalogs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      BRANDSMART_IMPORT_KEY: ${{ secrets.BRANDSMART_IMPORT_KEY }}
+      SNAPSHOT_MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography
+      - name: Prepare validated insert-only plans
+        run: python3 -u scripts/import_impact_batch_snapshot.py prepare
+      - name: Preserve encrypted scoped backup before writing
+        if: inputs.mode == 'import'
+        uses: actions/upload-artifact@v4
+        with:
+          name: impact-five-merchants-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/zoe-impact-five-merchants/impact-five-merchants-insert-plan.enc
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify and insert approved products
+        if: inputs.mode == 'import'
+        run: python3 -u scripts/import_impact_batch_snapshot.py apply
+      - name: Refresh website count cache (nonfatal)
+        if: inputs.mode == 'import'
+        run: python3 -u scripts/import_impact_batch_snapshot.py refresh
