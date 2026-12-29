@@ -74,7 +74,7 @@ def scoped(base,key):
     while True:
         params={
             "select":"id,network,external_id,sku,merchant,currency,shop_retailer,is_active,shop_blocked",
-            "or":"(merchant.ilike.*infinite*basics*,shop_retailer.eq.infinite-basics)",
+            "merchant":"eq.Infinite Basics",
             "order":"id.asc","limit":"1000",
         }
         if last is not None:params["id"]="gt."+last
