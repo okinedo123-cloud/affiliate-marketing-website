@@ -1,0 +1,24 @@
+name: Audit Impact FTP Catalogs
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: impact-ftp-readonly-audit
+  cancel-in-progress: false
+jobs:
+  catalog-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compare FTP catalogs with database (read only)
+        env:
+          IMPACT_FTP_USERNAME: ${{ secrets.IMPACT_FTP_USERNAME }}
+          IMPACT_FTP_PASSWORD: ${{ secrets.IMPACT_FTP_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 -u scripts/impact_ftp_catalog_audit.py
