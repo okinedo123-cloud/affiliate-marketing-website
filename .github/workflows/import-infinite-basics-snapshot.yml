@@ -1,0 +1,42 @@
+name: Import Infinite Basics Catalog Snapshot
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Import the fixed validated snapshot, or preview only
+        type: choice
+        options: [import, preview]
+        default: import
+permissions:
+  contents: read
+concurrency:
+  group: impact-infinite-basics-import
+  cancel-in-progress: false
+jobs:
+  import-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      BRANDSMART_IMPORT_KEY: ${{ secrets.BRANDSMART_IMPORT_KEY }}
+      SNAPSHOT_MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography
+      - name: Prepare validated insert-only plan
+        run: python3 -u scripts/import_infinite_basics_snapshot.py prepare
+      - name: Preserve encrypted scoped backup before writing
+        if: inputs.mode == 'import'
+        uses: actions/upload-artifact@v4
+        with:
+          name: infinite-basics-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/zoe-infinite-basics/infinite-basics-insert-plan.enc
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify and insert approved products
+        if: inputs.mode == 'import'
+        run: python3 -u scripts/import_infinite_basics_snapshot.py apply
